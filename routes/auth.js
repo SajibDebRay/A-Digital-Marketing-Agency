@@ -1,425 +1,412 @@
+// routes/auth.js
+// Session-safe authentication, email verification, password reset and logout.
+
 const express = require('express');
 const router = express.Router();
-const path = require('path');          // only once!
+const path = require('path');
 const User = require('../models/User');
 const generateCode = require('../utils/generatecode');
 const { sendVerificationEmail } = require('../utils/sendMailer');
 
-// Max wrong guesses allowed per emailed code before it is thrown away
 const MAX_CODE_ATTEMPTS = 5;
+const CODE_TTL_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const WINDOW_MS = 15 * 60 * 1000;
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',').map(v => v.trim()).filter(Boolean).map(v => {
+    try { return new URL(v).origin; } catch (e) { return ''; }
+  }).filter(Boolean);
 
-// Minimum time between two emails to the same address (stops email bombing).
-// vcode.html already makes the user wait 60s before the Resend button works.
-const RESEND_COOLDOWN_MS = 30 * 1000;
+function normalizeEmail(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
 
-// ── Tiny in-memory IP rate limiter (no extra npm package needed) ──────────────
-// Works correctly on Railway because server.js sets app.set('trust proxy', 1).
-function rateLimit({ windowMs, max, json = true, message = 'Too many requests. Please try again later.' }) {
-  const hits = new Map(); // ip -> { count, resetAt }
+function validEmail(value) {
+  return value.length <= 254 && /^[^\s@<>"',;:\\]+@[^\s@<>"',;:\\]+\.[^\s@<>"',;:\\]+$/.test(value);
+}
 
-  setInterval(() => {
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function findUserByEmail(email, projection) {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return null;
+  let query = User.findOne({ email: normalized });
+  if (projection) query = query.select(projection);
+  let user = await query;
+  if (user) return user;
+  // Compatibility for accounts created before email lower-casing was enforced.
+  query = User.findOne({ email: new RegExp('^' + escapeRegExp(normalized) + '$', 'i') });
+  if (projection) query = query.select(projection);
+  return query;
+}
+
+function sameOriginRequest(req) {
+  const origin = req.get('origin');
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    if (ALLOWED_ORIGINS.includes(parsed.origin)) return true;
+    const requestOrigin = `${req.protocol}://${req.get('host')}`;
+    return parsed.origin === new URL(requestOrigin).origin;
+  } catch (e) {
+    return false;
+  }
+}
+
+function requireSameOrigin(req, res, next) {
+  if (!sameOriginRequest(req)) {
+    return res.status(403).json({ success: false, message: 'This request could not be verified. Refresh the page and try again.' });
+  }
+  return next();
+}
+
+// Small per-process limiter. For multiple application replicas, use a shared limiter.
+function rateLimit({ windowMs, max, message = 'Too many requests. Please try again later.' }) {
+  const hits = new Map();
+  const cleanup = setInterval(() => {
     const now = Date.now();
-    for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
-  }, windowMs).unref();
+    for (const [key, item] of hits) if (item.resetAt <= now) hits.delete(key);
+  }, Math.min(windowMs, 60 * 1000));
+  if (cleanup.unref) cleanup.unref();
 
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip;
-    let entry = hits.get(key);
+    const key = String(req.ip || 'unknown').slice(0, 100);
+    let item = hits.get(key);
+    if (!item || item.resetAt <= now) item = { count: 0, resetAt: now + windowMs };
+    item.count += 1;
+    hits.set(key, item);
 
-    if (!entry || entry.resetAt <= now) {
-      entry = { count: 0, resetAt: now + windowMs };
-      hits.set(key, entry);
+    if (hits.size > 10000) {
+      for (const [storedKey, storedItem] of hits) {
+        if (storedItem.resetAt <= now) hits.delete(storedKey);
+      }
     }
-
-    entry.count++;
-
-    if (entry.count > max) {
-      res.set('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
-      return json
-        ? res.status(429).json({ success: false, message })
-        : res.status(429).send(message);
+    if (item.count > max) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((item.resetAt - now) / 1000))));
+      return res.status(429).json({ success: false, message });
     }
-
-    next();
+    return next();
   };
 }
 
-const WINDOW = 15 * 60 * 1000; // 15 minutes
-const signupLimiter     = rateLimit({ windowMs: WINDOW, max: 10 });
-const loginLimiter      = rateLimit({ windowMs: WINDOW, max: 20 });
-const sendCodeLimiter   = rateLimit({ windowMs: WINDOW, max: 10, json: false });
-const verifyCodeLimiter = rateLimit({ windowMs: WINDOW, max: 30 });
+const signupLimiter = rateLimit({ windowMs: WINDOW_MS, max: 8 });
+const loginLimiter = rateLimit({ windowMs: WINDOW_MS, max: 15 });
+const sendCodeLimiter = rateLimit({ windowMs: WINDOW_MS, max: 8 });
+const verifyCodeLimiter = rateLimit({ windowMs: WINDOW_MS, max: 25 });
+const resetPasswordLimiter = rateLimit({ windowMs: WINDOW_MS, max: 5 });
 
-// ── Per-email resend cooldown ─────────────────────────────────────────────────
-const lastCodeSent = new Map(); // email -> timestamp
-
-function onCooldown(email) {
-  const last = lastCodeSent.get(String(email).toLowerCase());
-  return !!last && Date.now() - last < RESEND_COOLDOWN_MS;
+const lastCodeSent = new Map();
+function isCoolingDown(email) {
+  const last = lastCodeSent.get(email);
+  return Boolean(last && Date.now() - last < RESEND_COOLDOWN_MS);
 }
-
-function markSent(email) {
+function markCodeSent(email) {
+  const now = Date.now();
   if (lastCodeSent.size > 5000) {
-    const now = Date.now();
-    for (const [key, ts] of lastCodeSent) if (now - ts >= RESEND_COOLDOWN_MS) lastCodeSent.delete(key);
+    for (const [key, timestamp] of lastCodeSent) {
+      if (now - timestamp >= RESEND_COOLDOWN_MS) lastCodeSent.delete(key);
+    }
   }
-  lastCodeSent.set(String(email).toLowerCase(), Date.now());
+  lastCodeSent.set(email, now);
 }
 
-// Creates a fresh code, stores it in the session and emails it.
-// Email sending never blocks the response (a slow/misconfigured SMTP must not freeze the request).
-function startVerification(req, user, purpose) {
-  const code = generateCode();
-
-  // Only a signup verification keeps a pending user; the user is NOT logged in until the code is verified
-  req.session.pendingUserId = purpose === 'signup' ? user._id : null;
-  req.session.verificationPurpose = purpose;      // 'signup' | 'reset'
-  req.session.codeVerified = false;
-  req.session.codeAttempts = 0;
-  req.session.verificationCode = String(code).trim();
-  req.session.verificationEmail = user.email;
-  req.session.codeExpiresAt = Date.now() + 10 * 60 * 1000;
-
-  markSent(user.email);
-
-  sendVerificationEmail(user.email, code).catch((err) => {
-    console.error('⚠️ Failed to send verification email:', err);
+function regenerateSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate(err => err ? reject(err) : resolve());
   });
 }
 
-// Serve signup form (GET)
+function saveSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.save(err => err ? reject(err) : resolve());
+  });
+}
+
+function destroySession(req) {
+  return new Promise((resolve, reject) => {
+    if (!req.session) return resolve();
+    req.session.destroy(err => err ? reject(err) : resolve());
+  });
+}
+
+async function startVerification(req, user, purpose) {
+  const code = String(generateCode()).trim();
+  const email = normalizeEmail(user.email);
+
+  req.session.pendingUserId = purpose === 'signup' ? String(user._id) : null;
+  req.session.verificationPurpose = purpose;
+  req.session.codeVerified = false;
+  req.session.codeAttempts = 0;
+  req.session.verificationCode = code;
+  req.session.verificationEmail = email;
+  req.session.codeExpiresAt = Date.now() + CODE_TTL_MS;
+
+  try {
+    await sendVerificationEmail(email, code);
+    markCodeSent(email);
+  } catch (error) {
+    req.session.verificationCode = null;
+    req.session.codeExpiresAt = null;
+    throw error;
+  }
+}
+
 router.get('/signup', (req, res) => {
   res.sendFile('signup.html', { root: path.join(__dirname, '../public') });
 });
 
-// Serve login form (GET)
 router.get('/login', (req, res) => {
   res.sendFile('login.html', { root: path.join(__dirname, '../public') });
 });
 
-// Signup POST
-router.post('/signup', signupLimiter, async (req, res) => {
-  const { username, email, password } = req.body;
+router.post('/signup', requireSameOrigin, signupLimiter, async (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
 
-  // Reject objects/arrays (prevents NoSQL-injection style input like {"$ne": null})
-  if ([username, email, password].some((v) => typeof v !== 'string')) {
-    return res.status(400).json({ success: false, message: 'Invalid input' });
+  if (typeof req.body?.username !== 'string' || username.length < 3 || username.length > 40 || !/^[\p{L}\p{M}0-9_. -]+$/u.test(username)) {
+    return res.status(400).json({ success: false, message: 'Username must be 3–40 characters and use letters, numbers, spaces, dots, underscores or hyphens.' });
   }
-
-  // Same rules the signup form shows (the form only displays them, it doesn't block submit)
-  if (username.trim().length < 3) {
-    return res.status(400).json({ success: false, message: 'Username must be at least 3 characters.' });
+  if (!validEmail(email)) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
   }
-  if (password.length < 8 || password.length > 128) {
-    return res.status(400).json({ success: false, message: 'Password must be between 8 and 128 characters.' });
-  }
-
-  try {
-    const existing = await User.findOne({ email });
-
-    if (existing) {
-      return res.status(400).json({ success: false, message: 'User already exists' });
-    }
-
-    const user = new User({
-      username,
-      email,
-      password,
-      verified: false   // becomes true after the emailed code is verified
-    });
-
-    await user.save();
-
-    startVerification(req, user, 'signup');
-
-    // Make sure session is saved before responding
-    req.session.save((err) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ success: false, message: 'Session error' });
-      }
-
-      // Tell the frontend where to go next instead of redirecting from the server
-      res.json({
-        success: true,
-        message: 'Account created! Check your email for a verification code.',
-        redirect: '/vcode.html'
-      });
-    });
-
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// Login POST
-router.post('/login', loginLimiter, async (req, res) => {
-  const { email, password } = req.body;
-
-  if (typeof email !== 'string' || typeof password !== 'string') {
-    return res.status(400).json({ success: false, message: 'Invalid credentials' });
-  }
-
-  try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ success: false, message: 'Invalid credentials' });
-
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) return res.status(400).json({ success: false, message: 'Invalid credentials' });
-
-    // Password is right but the email was never verified → send a new code, do NOT log in.
-    // (Old accounts without the field are treated as verified: only an explicit false blocks.)
-    if (user.verified === false) {
-      if (onCooldown(user.email)) {
-        return res.status(429).json({
-          success: false,
-          message: 'A verification code was just sent to your email. Please wait a moment and try again.'
-        });
-      }
-
-      startVerification(req, user, 'signup');
-
-      return req.session.save((err) => {
-        if (err) {
-          console.error(err);
-          return res.status(500).json({ success: false, message: 'Session error' });
-        }
-
-        return res.status(403).json({
-          success: false,
-          message: 'Please verify your email first. We sent you a new code.',
-          redirect: '/vcode.html'
-        });
-      });
-    }
-
-    req.session.userId = user._id;
-
-    // Make sure the session is actually saved before telling the frontend it's OK to move on
-    req.session.save((err) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ success: false, message: 'Session error' });
-      }
-
-      res.json({ success: true, message: 'Welcome back!', redirect: '/' });
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// Logout
-router.get('/logout', (req, res) => {
-  req.session.destroy(() => {
-    res.redirect('/login.html');
-  });
-});
-
-// ── GET /auth/me ──────────────────────────────────────────────────────────────
-// Returns the logged-in user's email and username as JSON.
-// Used by accountdetais.js to populate the Account Details page.
-router.get('/me', async (req, res) => {
-  if (!req.session.userId) {
-    return res.status(401).json({ message: 'Not authenticated' });
-  }
-
-  try {
-    const user = await User.findById(req.session.userId).select('username email');
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    return res.json({ username: user.username, email: user.email });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
-// ─────────────────────────────────────────────────────────────────────────────
-
-// SEND VERIFICATION CODE
-router.post('/send-code', sendCodeLimiter, async (req, res) => {
-  const email = req.body.email || req.session.verificationEmail;
-
-  if (!email || typeof email !== 'string') {
-    return res.status(400).send('Please enter your email.');
-  }
-
-  try {
-    // 🔥 Check if user exists
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(400).send('No account found with this email. Please sign up first.');
-    }
-
-    if (onCooldown(user.email)) {
-      return res.status(429).send('Please wait a few seconds before requesting another code.');
-    }
-
-    // Resending during signup keeps the 'signup' purpose; anything else is a password reset
-    const isSignupResend =
-      req.session.pendingUserId && String(req.session.pendingUserId) === String(user._id);
-
-    startVerification(req, user, isSignupResend ? 'signup' : 'reset');
-
-    req.session.save((err) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).send('Session error');
-      }
-
-      return res.send('Verification code sent');
-    });
-
-  } catch (err) {
-    console.error(err);
-    return res.status(500).send('Failed to send verification code');
-  }
-});
-
-// VERIFY CODE
-router.post('/verify-code', verifyCodeLimiter, async (req, res) => {
-  const { code } = req.body;
-
-  if (!req.session.verificationCode) {
-    return res.status(400).json({
-      success: false,
-      message: 'No code found. Please request again.'
-    });
-  }
-
-  if (Date.now() > req.session.codeExpiresAt) {
-    return res.status(400).json({
-      success: false,
-      message: 'Code expired'
-    });
-  }
-
-  // Too many wrong guesses → the code is thrown away and a new one must be requested
-  if ((req.session.codeAttempts || 0) >= MAX_CODE_ATTEMPTS) {
-    req.session.verificationCode = null;
-    req.session.codeExpiresAt = null;
-    return res.status(429).json({
-      success: false,
-      message: 'Too many incorrect attempts. Please request a new code.'
-    });
-  }
-
-  if (String(code).trim() !== String(req.session.verificationCode).trim()) {
-    req.session.codeAttempts = (req.session.codeAttempts || 0) + 1;
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid code'
-    });
-  }
-
-  // ✅ keep email but clear only verification code + expiry
-  req.session.verificationCode = null;
-  req.session.codeExpiresAt = null;
-  req.session.codeAttempts = 0;
-
-  try {
-    // 🔥 Different behaviour depending on why verification was requested
-    if (req.session.verificationPurpose === 'signup' && req.session.pendingUserId) {
-      // Email verified → mark the account verified and log the user in
-      await User.findByIdAndUpdate(req.session.pendingUserId, { verified: true });
-
-      req.session.userId = req.session.pendingUserId;
-      req.session.pendingUserId = null;
-      req.session.verificationPurpose = null;
-
-      return req.session.save((err) => {
-        if (err) {
-          console.error(err);
-          return res.status(500).json({ success: false, message: 'Session error' });
-        }
-        return res.json({ success: true, redirect: '/' });
-      });
-    }
-
-    // Password reset: mark this session as verified so /reset-password is allowed
-    req.session.codeVerified = true;
-
-    return req.session.save((err) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ success: false, message: 'Session error' });
-      }
-      return res.json({ success: true, redirect: '/passwordreset.html' });
-    });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ success: false, message: 'Verification failed. Please try again.' });
-  }
-});
-
-// RESET PASSWORD
-router.post('/reset-password', async (req, res) => {
-  const { password } = req.body;
-
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return res.status(400).json({ success: false, message: 'Password must be between 8 and 128 characters.' });
   }
 
   try {
-    const email = req.session.verificationEmail;
+    const existing = await findUserByEmail(email);
+    if (existing) return res.status(409).json({ success: false, message: 'An account already exists for this email address. Please log in.' });
 
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Session expired' });
-    }
-
-    // 🔒 The emailed code must have been verified in this session first
-    if (req.session.verificationPurpose !== 'reset' || req.session.codeVerified !== true) {
-      return res.status(403).json({ success: false, message: 'Please verify your email code first' });
-    }
-
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(400).json({ success: false, message: 'User not found' });
-    }
-
-    user.password = password;
-    user.verified = true;   // they just proved they own this email
+    const user = new User({ username, email, password, verified: false });
     await user.save();
 
-    // ✅ OPTIONAL BUT IMPORTANT: log user in after reset
-    req.session.userId = user._id;
+    try {
+      await startVerification(req, user, 'signup');
+      await saveSession(req);
+    } catch (mailError) {
+      console.error('Signup verification email failed:', mailError && mailError.message);
+      return res.status(503).json({ success: false, message: 'Your account was created, but the verification email could not be sent. Please try logging in to request another code.' });
+    }
 
-    // One-time use: clear everything related to this reset
-    req.session.verificationEmail = null;
-    req.session.verificationPurpose = null;
-    req.session.codeVerified = false;
-
-    return res.json({ success: true });
-
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ success: false, message: 'Error updating password' });
+    return res.json({
+      success: true,
+      message: 'Account created. Check your email for a verification code.',
+      redirect: '/vcode.html',
+    });
+  } catch (error) {
+    if (error && error.code === 11000) {
+      return res.status(409).json({ success: false, message: 'An account already exists for this email address. Please log in.' });
+    }
+    console.error('Signup error:', error && error.message);
+    return res.status(500).json({ success: false, message: 'We could not create your account. Please try again.' });
   }
 });
-// ── GET /auth/status ──────────────────────────────────────────────────────────
-// Called by auth-check.js on every page to check login state
-router.get('/status', async (req, res) => {
-  if (!req.session.userId) {
-    return res.json({ loggedIn: false });
+
+router.post('/login', requireSameOrigin, loginLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!validEmail(email) || typeof password !== 'string' || password.length > 128) {
+    return res.status(400).json({ success: false, message: 'Invalid email or password.' });
   }
 
   try {
-    const user = await User.findById(req.session.userId).select('username email');
-    if (!user) {
-      return res.json({ loggedIn: false });
+    const user = await findUserByEmail(email, '+password');
+    if (!user || !(await user.comparePassword(password))) {
+      return res.status(400).json({ success: false, message: 'Invalid email or password.' });
     }
-    return res.json({ loggedIn: true, user: { name: user.username, email: user.email } });
-  } catch (err) {
-    console.error(err);
-    return res.json({ loggedIn: false });
+
+    if (user.verified === false) {
+      if (isCoolingDown(email)) {
+        return res.status(429).json({ success: false, message: 'A verification code was sent recently. Please wait before requesting another.' });
+      }
+      try {
+        await startVerification(req, user, 'signup');
+        await saveSession(req);
+      } catch (mailError) {
+        console.error('Login verification email failed:', mailError && mailError.message);
+        return res.status(503).json({ success: false, message: 'We could not send your verification email. Please try again shortly.' });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'Please verify your email first. We sent you a new code.',
+        redirect: '/vcode.html',
+      });
+    }
+
+    // Rotate the session ID after authentication to prevent session fixation.
+    await regenerateSession(req);
+    req.session.userId = String(user._id);
+    await saveSession(req);
+
+    return res.json({ success: true, message: 'Welcome back!', redirect: '/' });
+  } catch (error) {
+    console.error('Login error:', error && error.message);
+    return res.status(500).json({ success: false, message: 'We could not log you in. Please try again.' });
   }
 });
-// ─────────────────────────────────────────────────────────────────────────────
+
+// Logout is POST-only. A GET request must never destroy a customer's session.
+router.post('/logout', requireSameOrigin, async (req, res) => {
+  try {
+    await destroySession(req);
+    res.clearCookie('connect.sid', {
+      path: '/',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+    return res.redirect(303, '/');
+  } catch (error) {
+    console.error('Logout error:', error && error.message);
+    return res.status(500).send('Could not log out. Please try again.');
+  }
+});
+
+router.get('/logout', (req, res) => {
+  res.set('Allow', 'POST');
+  return res.status(405).send('Use the logout button to sign out.');
+});
+
+router.get('/me', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.session?.userId) return res.status(401).json({ message: 'Not authenticated' });
+  try {
+    const user = await User.findById(req.session.userId).select('username email');
+    if (!user) return res.status(401).json({ message: 'Not authenticated' });
+    return res.json({ username: user.username, email: user.email });
+  } catch (error) {
+    console.error('Auth me error:', error && error.message);
+    return res.status(500).json({ message: 'Server error' });
+  }
+});
+
+router.post('/send-code', requireSameOrigin, sendCodeLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email || req.session?.verificationEmail);
+  if (!validEmail(email)) return res.status(400).send('Please enter a valid email address.');
+
+  try {
+    const user = await findUserByEmail(email);
+    // Avoid revealing whether an email address has an account.
+    if (!user) return res.send('If an account exists for this email, a verification code has been sent.');
+    if (isCoolingDown(email)) {
+      res.set('Retry-After', String(Math.ceil(RESEND_COOLDOWN_MS / 1000)));
+      return res.status(429).send('A code was sent recently. Please wait before requesting another.');
+    }
+
+    const isSignupResend = Boolean(req.session?.pendingUserId && String(req.session.pendingUserId) === String(user._id));
+    await startVerification(req, user, isSignupResend ? 'signup' : 'reset');
+    await saveSession(req);
+    return res.send('Verification code sent.');
+  } catch (error) {
+    console.error('Send-code error:', error && error.message);
+    return res.status(503).send('We could not send the verification code. Please try again.');
+  }
+});
+
+router.post('/verify-code', requireSameOrigin, verifyCodeLimiter, async (req, res) => {
+  const code = req.body?.code;
+  if (typeof code !== 'string' && typeof code !== 'number') {
+    return res.status(400).json({ success: false, message: 'Please enter the verification code.' });
+  }
+  if (!req.session?.verificationCode || !Number.isFinite(Number(req.session.codeExpiresAt))) {
+    return res.status(400).json({ success: false, message: 'No active verification code. Please request another.' });
+  }
+  if (Date.now() > Number(req.session.codeExpiresAt)) {
+    req.session.verificationCode = null;
+    req.session.codeExpiresAt = null;
+    req.session.codeAttempts = 0;
+    await saveSession(req).catch(() => {});
+    return res.status(400).json({ success: false, message: 'The code expired. Please request another.' });
+  }
+  if ((req.session.codeAttempts || 0) >= MAX_CODE_ATTEMPTS) {
+    req.session.verificationCode = null;
+    req.session.codeExpiresAt = null;
+    await saveSession(req).catch(() => {});
+    return res.status(429).json({ success: false, message: 'Too many incorrect attempts. Please request a new code.' });
+  }
+
+  if (String(code).trim() !== String(req.session.verificationCode).trim()) {
+    req.session.codeAttempts = (req.session.codeAttempts || 0) + 1;
+    await saveSession(req).catch(() => {});
+    return res.status(400).json({ success: false, message: 'Invalid verification code.' });
+  }
+
+  try {
+    const purpose = req.session.verificationPurpose;
+    const pendingUserId = req.session.pendingUserId;
+    const verificationEmail = req.session.verificationEmail;
+
+    if (purpose === 'signup' && pendingUserId) {
+      const user = await User.findById(pendingUserId);
+      if (!user) return res.status(400).json({ success: false, message: 'Account not found. Please sign up again.' });
+      user.verified = true;
+      await user.save();
+
+      // Verification also establishes the session, so rotate the ID before login.
+      await regenerateSession(req);
+      req.session.userId = String(user._id);
+      await saveSession(req);
+      return res.json({ success: true, redirect: '/' });
+    }
+
+    if (purpose === 'reset' && validEmail(normalizeEmail(verificationEmail))) {
+      req.session.verificationCode = null;
+      req.session.codeExpiresAt = null;
+      req.session.codeAttempts = 0;
+      req.session.codeVerified = true;
+      await saveSession(req);
+      return res.json({ success: true, redirect: '/passwordreset.html' });
+    }
+
+    return res.status(400).json({ success: false, message: 'This verification request is no longer valid. Please request another code.' });
+  } catch (error) {
+    console.error('Verify-code error:', error && error.message);
+    return res.status(500).json({ success: false, message: 'Verification failed. Please try again.' });
+  }
+});
+
+router.post('/reset-password', requireSameOrigin, resetPasswordLimiter, async (req, res) => {
+  const password = req.body?.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return res.status(400).json({ success: false, message: 'Password must be between 8 and 128 characters.' });
+  }
+  if (req.session?.verificationPurpose !== 'reset' || req.session?.codeVerified !== true) {
+    return res.status(403).json({ success: false, message: 'Please verify your email code first.' });
+  }
+
+  try {
+    const user = await findUserByEmail(req.session.verificationEmail);
+    if (!user) return res.status(400).json({ success: false, message: 'The account could not be found.' });
+    user.password = password;
+    user.verified = true;
+    await user.save();
+
+    // Clear reset state and establish a fresh authenticated session.
+    await regenerateSession(req);
+    req.session.userId = String(user._id);
+    await saveSession(req);
+    return res.json({ success: true, redirect: '/' });
+  } catch (error) {
+    console.error('Reset-password error:', error && error.message);
+    return res.status(500).json({ success: false, message: 'We could not update your password. Please try again.' });
+  }
+});
+
+router.get('/status', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.session?.userId) return res.json({ loggedIn: false });
+  try {
+    const user = await User.findById(req.session.userId).select('username email');
+    if (!user) return res.json({ loggedIn: false });
+    return res.json({ loggedIn: true, user: { name: user.username, email: user.email } });
+  } catch (error) {
+    console.error('Auth status error:', error && error.message);
+    return res.status(500).json({ loggedIn: false });
+  }
+});
 
 module.exports = router;

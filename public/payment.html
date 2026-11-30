@@ -19,6 +19,134 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="payment.css">
+
+  <!-- Page-specific styles (replaces the old inline style="" attributes).
+       These only use the existing payment.css colour variables.
+       They can be moved into payment.css later without any change. -->
+  <style>
+    .nav-user-icon { color: var(--gold); }
+
+    /* Meeting & payment notice */
+    .pay-notice {
+      padding: 1.5rem 2.2rem;
+      background: rgba(201,168,76,0.08);
+      border-bottom: 1px solid var(--border);
+    }
+    .pay-notice-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.35rem; font-weight: 500;
+      color: var(--gold-light);
+      margin-bottom: 0.2rem;
+    }
+    .pay-notice ul {
+      list-style: none; padding: 0; margin: 0.6rem 0 0;
+      font-size: 0.84rem; font-weight: 300;
+      color: var(--muted); line-height: 1.7;
+    }
+    .pay-notice li { position: relative; padding-left: 1.4rem; margin-bottom: 0.35rem; }
+    .pay-notice li::before {
+      content: '\f058'; font-family: 'Font Awesome 5 Free'; font-weight: 900;
+      position: absolute; left: 0; top: 0; color: var(--gold); font-size: 0.75rem;
+    }
+    .pay-notice strong { color: var(--gold-light); font-weight: 500; }
+    .pay-notice a { color: var(--gold-light); text-decoration: underline; }
+
+    /* Service problem alert */
+    .pay-alert {
+      background: rgba(224,112,112,0.08);
+      border: 1px solid var(--red-border);
+      border-radius: 10px;
+      padding: 0.9rem 1.1rem;
+      font-size: 0.82rem; color: var(--cream); line-height: 1.6;
+      margin-bottom: 1.5rem;
+    }
+    .pay-alert a { color: var(--gold-light); text-decoration: underline; }
+
+    /* Order summary additions */
+    .summary-title {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--gold);
+      margin: 0 0 0.6rem; font-family: 'Jost', sans-serif;
+    }
+    .summary-row span:last-child { text-align: right; color: var(--cream); }
+    .summary-row.total-row span:last-child { color: var(--gold-light); }
+    .summary-status { color: var(--gold-light) !important; font-size: 0.78rem; }
+    .summary-note {
+      font-size: 0.72rem; font-weight: 300; color: var(--muted);
+      line-height: 1.6; margin: 0.6rem 0 0;
+    }
+    .order-summary { margin-bottom: 1.2rem; }
+
+    /* Payment instructions */
+    .pay-box {
+      background: rgba(201,168,76,0.07);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.83rem; color: var(--muted); line-height: 1.7;
+    }
+    .pay-box ol { margin: 0; padding-left: 1.2rem; }
+    .pay-box li { margin-bottom: 0.35rem; }
+    .pay-box strong { color: var(--gold-light); font-weight: 500; }
+    .skrill-chip {
+      display: inline-block;
+      background: rgba(11,20,38,0.6);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 6px;
+      padding: 0.3rem 0.7rem; margin-top: 0.3rem;
+      color: var(--gold-light); font-size: 0.85rem; font-weight: 600;
+      letter-spacing: 0.03em; word-break: break-all;
+    }
+
+    /* Inline error (custom checkbox) */
+    .pay-error { font-size: 0.72rem; color: var(--red-soft); margin-top: 0.4rem; letter-spacing: 0.04em; }
+    .ack-row { margin-bottom: 1.2rem; }
+
+    /* Confirmation modal */
+    .modal-info {
+      background: rgba(11,20,38,0.6);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 10px;
+      padding: 1rem 1.2rem; margin-bottom: 1.2rem;
+      font-size: 0.83rem; color: var(--muted); text-align: left; line-height: 1.9;
+    }
+    .modal-info i { color: var(--gold); width: 18px; }
+    .modal-info strong { color: var(--cream); }
+    #confirm-price { color: var(--gold-light); font-weight: 600; }
+    #confirm-order-id { font-size: 0.75rem; word-break: break-all; }
+    .modal-skrill {
+      background: rgba(201,168,76,0.1);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 10px;
+      padding: 0.9rem 1.1rem; text-align: center; margin-bottom: 1.2rem;
+    }
+    .modal-skrill-label {
+      font-size: 0.72rem; color: var(--muted); letter-spacing: 0.1em;
+      text-transform: uppercase; margin-bottom: 0.3rem;
+    }
+    .modal-skrill-email { font-size: 1.05rem; font-weight: 600; color: var(--gold-light); word-break: break-all; }
+    .modal-next {
+      font-size: 0.8rem; color: var(--muted); text-align: left;
+      line-height: 1.7; margin: 0 0 1.2rem; padding-left: 1.2rem;
+    }
+    .wa-btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 0.85rem;
+      background: linear-gradient(135deg,#25D366,#128C7E);
+      color: #fff; border-radius: 10px; text-decoration: none;
+      font-size: 0.88rem; font-weight: 600; letter-spacing: 0.05em;
+      margin-bottom: 0.8rem;
+    }
+    .wa-btn:hover { color: #fff; text-decoration: none; opacity: 0.9; }
+    .wa-btn i { font-size: 1.2rem; }
+    .modal-links { display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.4rem; }
+    .modal-links a { color: var(--muted); font-size: 0.8rem; text-decoration: none; }
+    .modal-links a:hover { color: var(--gold-light); }
+
+    @media (max-width: 768px) { .pay-notice { padding: 1.3rem 1.5rem; } }
+    @media (max-width: 480px) { .pay-notice { padding: 1.2rem; } }
+  </style>
 </head>
 <body>
 
@@ -43,8 +171,8 @@
         <li class="nav-item"><a class="nav-link" href="/aboutus.html">About</a></li>
         <li class="nav-item dropdown ml-2">
           <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown"
-            role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <i class="fas fa-user-circle fa-lg" style="color: var(--gold);"></i>
+            role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+            <i class="fas fa-user-circle fa-lg nav-user-icon" aria-hidden="true"></i>
           </a>
           <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userDropdown" id="user-dropdown-menu">
             <!-- Injected by auth-check.js -->
@@ -57,149 +185,151 @@
 
   <!-- ── PAGE HEADER ── -->
   <div class="page-header-bar"><h1>Complete Your Order</h1></div>
-  <div class="page-sub-bar"><p>Review your order and send payment via Skrill</p></div>
+  <div class="page-sub-bar"><p>Confirm your order details, then pay the agreed amount via Skrill</p></div>
 
   <div class="bg-blob blob-1"></div>
   <div class="bg-blob blob-2"></div>
 
-  <div class="page-wrapper d-flex align-items-start justify-content-center">
+  <main class="page-wrapper d-flex align-items-start justify-content-center">
     <div class="payment-card">
+
+      <!-- ════ 1. MEETING & PAYMENT NOTICE ════ -->
+      <section class="pay-notice" aria-labelledby="noticeTitle">
+        <h2 class="pay-notice-title" id="noticeTitle">Before You Order</h2>
+        <ul>
+          <li><strong>A meeting with CrackFlow is required before purchase.</strong> It confirms your requirements, scope, quantities, delivery expectations and the final amount. <a href="/contact.html">Arrange a meeting</a></li>
+          <li>You can add several units of a service to <strong>one order and one payment</strong>.</li>
+          <li>Please pay the <strong>exact amount confirmed</strong> in your meeting.</li>
+          <li>Work begins only after your payment is <strong>received and verified</strong> by CrackFlow.</li>
+          <li>For Meta &amp; Google Ads, the management fee is separate from your advertising budget. The budget is agreed and approved in the meeting. A budget entered here is not automatically approved.</li>
+        </ul>
+      </section>
+
       <div class="row no-gutters">
 
         <!-- ════ LEFT PANEL ════ -->
-        <div class="col-md-5 left-panel d-flex flex-column">
+        <aside class="col-md-5 left-panel d-flex flex-column" aria-label="Order summary">
           <div class="brand-mark">
             <span class="brand-logo">Cr@ckFlow</span>
             <span class="brand-tagline">Digital Marketing Agency</span>
           </div>
 
           <div class="service-block flex-grow-1">
-            <div class="service-tag">Selected Package</div>
+            <div class="service-tag">Selected Service</div>
             <h2 class="service-name" id="serviceName">Loading…</h2>
             <p class="service-desc" id="serviceDesc">Please wait while we load your order details.</p>
-            <div class="price-display">
+            <div class="price-display" aria-label="Order total">
               <span class="currency">$</span>
               <span class="amount" id="serviceAmount">0.00</span>
             </div>
-            <div class="service-perks">
-              <div class="perk-item"><i class="fas fa-check-circle"></i> Dedicated account manager</div>
-              <div class="perk-item"><i class="fas fa-check-circle"></i> Instant order confirmation</div>
-              <div class="perk-item"><i class="fas fa-check-circle"></i> 24/7 priority support</div>
-              <div class="perk-item"><i class="fas fa-check-circle"></i> Cancel anytime</div>
-            </div>
           </div>
 
-          <div class="order-summary">
+          <!-- ════ 3. ORDER SUMMARY ════ -->
+          <section class="order-summary" aria-labelledby="summaryTitle" aria-live="polite">
+            <h3 class="summary-title" id="summaryTitle">Order Summary</h3>
+            <div class="summary-row"><span>Service</span><span id="summaryService">—</span></div>
+            <div class="summary-row"><span>Quantity</span><span id="summaryQty">—</span></div>
+            <div class="summary-row"><span>Unit price</span><span id="summaryUnit">—</span></div>
             <div class="summary-row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
-            <div class="summary-row"><span>Tax (0%)</span><span>$0.00</span></div>
-            <div class="summary-divider"></div>
-            <div class="summary-row total-row"><span>Total Due Today</span><span id="totalDue">$0.00</span></div>
-          </div>
 
-          <!-- ── Skrill Payment Instructions ── -->
-          <div style="
-            background: rgba(201,168,76,0.08);
-            border: 1px solid rgba(201,168,76,0.25);
-            border-radius: 12px;
-            padding: 1.2rem 1.3rem;
-            margin-top: 1.2rem;
-          ">
-            <div style="font-size:0.68rem; font-weight:600; letter-spacing:0.2em; text-transform:uppercase; color:#c9a84c; margin-bottom:0.8rem;">
-              <i class="fas fa-wallet mr-2"></i>How to Pay
+            <!-- Ads only (hidden for all other services) -->
+            <div class="summary-row" id="adsBudgetRow" hidden>
+              <span>Advertising budget</span>
+              <span class="summary-status" id="adsBudgetStatus">Budget to be confirmed with CrackFlow</span>
             </div>
-            <ol style="color:#8a96b0; font-size:0.8rem; line-height:1.8; padding-left:1.2rem; margin:0;">
-              <li>Fill in your details on the right</li>
-              <li>Click <strong style="color:#e8c97a;">Place Order</strong></li>
-              <li>Send the exact amount to our Skrill:<br>
-                <span style="
-                  display:inline-block;
-                  background:rgba(11,20,38,0.6);
-                  border:1px solid rgba(201,168,76,0.3);
-                  border-radius:6px;
-                  padding:0.3rem 0.7rem;
-                  color:#e8c97a;
-                  font-size:0.82rem;
-                  font-weight:600;
-                  margin-top:0.3rem;
-                  letter-spacing:0.03em;
-                " id="skrill-display-email">sajibroyal57@gmail.com</span>
-              </li>
-              <li>Send payment screenshot via WhatsApp</li>
-              <li>We confirm and start your order ✅</li>
-            </ol>
-          </div>
 
-          <div class="secure-note" style="margin-top:1rem;">
-            <i class="fas fa-lock"></i>
-            <span>Your order details are encrypted and stored securely</span>
-          </div>
-        </div><!-- /left-panel -->
+            <div class="summary-divider"></div>
+            <div class="summary-row total-row"><span>Total (agreed amount)</span><span id="totalDue">$0.00</span></div>
+            <p class="summary-note" id="summaryNote">This total is based on the options you selected. The final amount is the one confirmed with CrackFlow in your meeting.</p>
+          </section>
+        </aside><!-- /left-panel -->
 
         <!-- ════ RIGHT PANEL ════ -->
         <div class="col-md-7 right-panel">
           <div class="right-header">
-            <h3 class="section-title">Your Details</h3>
-            <p class="section-sub">Fill in your contact information to place the order</p>
+            <h3 class="section-title">Your Order</h3>
+            <p class="section-sub">Set up your service, add your details, then submit your order</p>
           </div>
 
-          <!-- Contact Information -->
+          <div class="pay-alert" id="serviceProblem" role="alert" hidden>
+            We couldn't find a valid service for this order. Please go back to
+            <a href="/pricing.html">Pricing</a> and choose a service.
+          </div>
+
+          <!-- ════ 2. SERVICE CONFIGURATION ════
+               service-options.js creates <div id="service-options-container"> by itself
+               and inserts it directly BEFORE the first element with class "form-section".
+               Do not add a static #service-options-container and do not add another
+               .form-section above "Your Details". -->
+          <div class="form-section-label" id="serviceDetailsHeading">
+            <span class="step-badge" aria-hidden="true">01</span> Service Details
+          </div>
+
+          <!-- ════ 4. CUSTOMER INFORMATION (first .form-section) ════ -->
           <div class="form-section">
             <div class="form-section-label">
-              <span class="step-badge">01</span> Contact Information
+              <span class="step-badge" aria-hidden="true">02</span> Your Details
             </div>
             <div class="form-row">
               <div class="form-group col-sm-6">
                 <label for="firstName">First Name</label>
-                <input type="text" class="form-control custom-input" id="firstName" placeholder="John">
-                <div class="invalid-feedback">Please enter your first name.</div>
+                <input type="text" class="form-control custom-input" id="firstName" name="firstName" placeholder="John" autocomplete="given-name" required aria-required="true">
+                <div class="invalid-feedback" role="alert">Please enter your first name.</div>
               </div>
               <div class="form-group col-sm-6">
                 <label for="lastName">Last Name</label>
-                <input type="text" class="form-control custom-input" id="lastName" placeholder="Doe">
-                <div class="invalid-feedback">Please enter your last name.</div>
+                <input type="text" class="form-control custom-input" id="lastName" name="lastName" placeholder="Doe" autocomplete="family-name" required aria-required="true">
+                <div class="invalid-feedback" role="alert">Please enter your last name.</div>
               </div>
             </div>
             <div class="form-group">
               <label for="email">Email Address</label>
-              <input type="email" class="form-control custom-input" id="email" placeholder="you@example.com">
-              <div class="invalid-feedback">Please enter a valid email address.</div>
+              <input type="email" class="form-control custom-input" id="email" name="email" placeholder="you@example.com" autocomplete="email" required aria-required="true">
+              <div class="invalid-feedback" role="alert">Please enter a valid email address.</div>
             </div>
             <div class="form-group">
               <label for="phone">WhatsApp / Phone <span class="optional-tag">optional but recommended</span></label>
-              <input type="tel" class="form-control custom-input" id="phone" placeholder="+880 1700 000000">
+              <input type="tel" class="form-control custom-input" id="phone" name="phone" placeholder="+880 1700 000000" autocomplete="tel">
             </div>
           </div>
 
-          <!-- Service Options injected here by service-options.js -->
-
-          <!-- Skrill Reference -->
+          <!-- ════ 5. PAYMENT INSTRUCTIONS ════ -->
           <div class="form-section">
             <div class="form-section-label">
-              <span class="step-badge">02</span> Payment Confirmation
+              <span class="step-badge" aria-hidden="true">03</span> Payment Instructions
             </div>
 
-            <div style="
-              background: rgba(201,168,76,0.07);
-              border: 1px solid rgba(201,168,76,0.2);
-              border-radius: 10px;
-              padding: 1rem 1.2rem;
-              margin-bottom: 1.2rem;
-              font-size: 0.83rem;
-              color: #8a96b0;
-              line-height: 1.7;
-            ">
-              <i class="fas fa-info-circle" style="color:#c9a84c; margin-right:6px;"></i>
-              After placing your order, send the exact amount to our Skrill account
-              <strong style="color:#e8c97a;"> sajibroyal57@gmail.com</strong>.
-              Then click the WhatsApp button to send us your payment screenshot.
-              We'll confirm your order within <strong style="color:#e8c97a;">24 hours</strong>.
+            <div class="pay-box">
+              <ol>
+                <li>Confirm your scope and final amount with CrackFlow in your meeting.</li>
+                <li>Submit this order. <strong>Submitting the form is not proof of payment.</strong></li>
+                <li>Send the exact confirmed amount to our Skrill account:<br>
+                  <span class="skrill-chip" id="skrill-display-email">sajibroyal57@gmail.com</span>
+                </li>
+                <li>Send your payment screenshot to us on WhatsApp (the button appears after you submit).</li>
+                <li>Work begins after we have received and verified your payment, usually within 24 hours of receiving your proof.</li>
+              </ol>
             </div>
 
             <div class="form-group">
-              <label for="skrillRef">Skrill Transaction ID <span class="optional-tag">optional — fill after paying</span></label>
-              <input type="text" class="form-control custom-input" id="skrillRef" placeholder="e.g. SKR-12345678">
+              <label for="skrillRef">Skrill Transaction ID <span class="optional-tag">optional, add after paying</span></label>
+              <input type="text" class="form-control custom-input" id="skrillRef" name="skrillRef" placeholder="e.g. SKR-12345678" autocomplete="off" aria-describedby="skrillRefHelp">
+              <small id="skrillRefHelp" class="d-block mt-1" style="color:var(--muted);font-size:0.72rem;">You can also include this ID in your WhatsApp message.</small>
               <div class="invalid-feedback"></div>
             </div>
+          </div>
+
+          <!-- Meeting confirmation -->
+          <div class="save-info-row ack-row">
+            <label class="custom-checkbox-label" for="meetingAck">
+              <input type="checkbox" id="meetingAck" aria-describedby="meetingAckError">
+              <span class="checkmark"></span>
+              <div class="save-text">
+                <span class="save-title">I have confirmed my requirements, scope and final amount with CrackFlow in a meeting.</span>
+                <span class="save-sub">Not yet? <a href="/contact.html" style="color:var(--gold-light);">Arrange a meeting first</a>.</span>
+              </div>
+            </label>
+            <div class="pay-error" id="meetingAckError" role="alert" hidden>Please confirm that you have met with CrackFlow before submitting your order.</div>
           </div>
 
           <!-- Save info -->
@@ -208,105 +338,73 @@
               <input type="checkbox" id="saveInfo">
               <span class="checkmark"></span>
               <div class="save-text">
-                <span class="save-title">Save my information for faster checkout</span>
-                <span class="save-sub">Your details are encrypted and stored securely</span>
+                <span class="save-title">Save my contact details for next time</span>
+                <span class="save-sub">Stored in this browser on this device only</span>
               </div>
             </label>
           </div>
 
-          <!-- Place Order button -->
-          <button class="btn-proceed w-100" id="proceedBtn" onclick="handlePayment()">
+          <!-- ════ 6. SUBMIT ORDER ════ -->
+          <button type="button" class="btn-proceed w-100" id="proceedBtn">
             <span class="btn-text">
-              <i class="fas fa-paper-plane btn-icon"></i>
-              Place Order — <span id="btnAmount">$0.00</span>
+              <i class="fas fa-paper-plane btn-icon" aria-hidden="true"></i>
+              Submit Order — <span id="btnAmount">$0.00</span>
             </span>
             <span class="btn-loading" style="display:none;">
-              <i class="fas fa-spinner fa-spin"></i> Saving your order…
+              <i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Saving your order…
             </span>
           </button>
 
-          <p class="terms-note">By placing this order you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</p>
+          <p class="terms-note">By submitting this order you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</p>
         </div><!-- /right-panel -->
       </div><!-- /row -->
     </div><!-- /payment-card -->
-  </div><!-- /page-wrapper -->
+  </main>
 
   <!-- ── ORDER CONFIRMATION MODAL ── -->
-  <div class="modal fade" id="confirmationModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+  <div class="modal fade" id="confirmationModal" tabindex="-1" role="dialog" aria-labelledby="confirmTitle" aria-hidden="true" data-backdrop="static">
     <div class="modal-dialog modal-dialog-centered" role="document">
-      <div class="modal-content result-modal success-modal" style="padding:2rem;">
+      <div class="modal-content result-modal success-modal">
 
         <div class="result-icon-wrap success-wrap">
           <div class="result-ring success-ring"></div>
-          <i class="fas fa-check result-icon success-icon"></i>
+          <i class="fas fa-check result-icon success-icon" aria-hidden="true"></i>
         </div>
 
-        <h4 class="result-title">Order Placed!</h4>
-        <p class="result-sub" style="margin-bottom:1.2rem;">
-          Your order has been saved. Now send your payment via Skrill and notify us on WhatsApp.
+        <h4 class="result-title" id="confirmTitle">Order Submitted</h4>
+        <p class="result-sub">
+          Your order has been saved. <strong>Your payment has not been received or verified yet.</strong>
+          Please follow the steps below.
         </p>
 
-        <!-- Order summary in modal -->
-        <div style="
-          background:rgba(11,20,38,0.6);
-          border:1px solid rgba(201,168,76,0.2);
-          border-radius:10px;
-          padding:1rem 1.2rem;
-          font-size:0.83rem;
-          color:#8a96b0;
-          text-align:left;
-          margin-bottom:1.4rem;
-          line-height:1.9;
-        ">
-          <div><i class="fas fa-box" style="color:#c9a84c;width:18px;"></i> <strong style="color:#f7f3ec;">Service:</strong> <span id="confirm-service"></span></div>
-          <div><i class="fas fa-dollar-sign" style="color:#c9a84c;width:18px;"></i> <strong style="color:#f7f3ec;">Amount to Pay:</strong> <span id="confirm-price" style="color:#e8c97a;font-weight:600;"></span></div>
-          <div><i class="fas fa-hashtag" style="color:#c9a84c;width:18px;"></i> <strong style="color:#f7f3ec;">Order ID:</strong> <span id="confirm-order-id" style="font-size:0.75rem;"></span></div>
-          <div><i class="fas fa-user" style="color:#c9a84c;width:18px;"></i> <strong style="color:#f7f3ec;">Name:</strong> <span id="confirm-name"></span></div>
-          <div><i class="fas fa-envelope" style="color:#c9a84c;width:18px;"></i> <strong style="color:#f7f3ec;">Email:</strong> <span id="confirm-email"></span></div>
+        <div class="modal-info">
+          <div><i class="fas fa-box" aria-hidden="true"></i> <strong>Service:</strong> <span id="confirm-service"></span></div>
+          <div><i class="fas fa-dollar-sign" aria-hidden="true"></i> <strong>Amount to Pay:</strong> <span id="confirm-price"></span></div>
+          <div><i class="fas fa-hashtag" aria-hidden="true"></i> <strong>Order ID:</strong> <span id="confirm-order-id"></span></div>
+          <div><i class="fas fa-user" aria-hidden="true"></i> <strong>Name:</strong> <span id="confirm-name"></span></div>
+          <div><i class="fas fa-envelope" aria-hidden="true"></i> <strong>Email:</strong> <span id="confirm-email"></span></div>
         </div>
 
-        <!-- Skrill send-to box -->
-        <div style="
-          background:rgba(201,168,76,0.1);
-          border:1px solid rgba(201,168,76,0.3);
-          border-radius:10px;
-          padding:0.9rem 1.1rem;
-          text-align:center;
-          margin-bottom:1.4rem;
-        ">
-          <div style="font-size:0.72rem;color:#8a96b0;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.3rem;">Send Payment to Skrill</div>
-          <div style="font-size:1.05rem;font-weight:600;color:#e8c97a;letter-spacing:0.03em;">sajibroyal57@gmail.com</div>
+        <div class="modal-skrill">
+          <div class="modal-skrill-label">Send Payment to Skrill</div>
+          <div class="modal-skrill-email">sajibroyal57@gmail.com</div>
         </div>
 
-        <!-- WhatsApp button -->
-        <a id="confirm-whatsapp-btn" href="#" target="_blank" style="
-          display:flex;
-          align-items:center;
-          justify-content:center;
-          gap:10px;
-          padding:0.85rem;
-          background:linear-gradient(135deg,#25D366,#128C7E);
-          color:#fff;
-          border-radius:10px;
-          text-decoration:none;
-          font-size:0.88rem;
-          font-weight:600;
-          letter-spacing:0.05em;
-          margin-bottom:0.8rem;
-          transition:opacity 0.2s;
-        ">
-          <i class="fab fa-whatsapp" style="font-size:1.2rem;"></i>
+        <ol class="modal-next">
+          <li>Send the exact confirmed amount to the Skrill account above.</li>
+          <li>Send your payment screenshot on WhatsApp.</li>
+          <li>Work begins after CrackFlow has received and verified your payment.</li>
+        </ol>
+
+        <a id="confirm-whatsapp-btn" class="wa-btn" href="#" target="_blank" rel="noopener noreferrer">
+          <i class="fab fa-whatsapp" aria-hidden="true"></i>
           Send Payment Proof on WhatsApp
         </a>
 
-        <a href="/pricing.html" style="
-          display:block;
-          text-align:center;
-          color:#8a96b0;
-          font-size:0.8rem;
-          text-decoration:none;
-          margin-top:0.4rem;
-        ">← Back to Pricing</a>
+        <div class="modal-links">
+          <a href="/yourorders.html">Your Orders</a>
+          <a href="/pricing.html">← Back to Pricing</a>
+        </div>
 
       </div>
     </div>
@@ -317,5 +415,7 @@
   <script src="/js/service-options.js"></script>
   <script src="/js/payment.js"></script>
   <script src="/js/auth-check.js"></script>
+
+  <!-- Payment page behavior and summary updates are handled by /js/payment.js. -->
 </body>
 </html>

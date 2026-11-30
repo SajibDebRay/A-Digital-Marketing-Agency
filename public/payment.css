@@ -738,3 +738,25 @@ body {
   .amount { font-size: 2.6rem; }
   .btn-proceed { font-size: 0.72rem; }
 }
+/* ── Fixes & additions ── */
+.right-panel .custom-checkbox-label {
+  display: flex;
+  text-transform: none;
+  letter-spacing: 0.03em;
+}
+
+#order-message {
+  background: rgba(224,112,112,0.1);
+  border: 1px solid var(--red-border);
+  color: var(--red-soft);
+  border-radius: 10px;
+  font-size: 0.82rem;
+  margin-bottom: 1rem;
+}
+#order-message .alert-link { color: var(--gold-light); }
+
+.dropdown-divider-gold {
+  height: 1px;
+  background: var(--border-soft);
+  margin: 0.4rem 0;
+}

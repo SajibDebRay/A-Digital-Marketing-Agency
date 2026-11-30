@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Admin Dashboard | Cr@ckFlow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#0b1426;--navy2:#132040;--navy3:#1c2e57;--gold:#c9a84c;--gold2:#e8c97a;--cream:#f7f3ec;--muted:#9aa6bd;--border:rgba(201,168,76,.24);--red:#e07070;--green:#61bd8a}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 10%,rgba(201,168,76,.06),transparent 55%),var(--navy);color:var(--cream);font-family:'Jost',sans-serif;min-height:100vh}
+    header{position:sticky;top:0;z-index:10;background:rgba(11,20,38,.96);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+    .bar{max-width:1200px;margin:auto;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{color:var(--gold2);font-size:22px;font-weight:600;letter-spacing:.04em}.brand small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.2em;font-weight:400}
+    .logout{background:transparent;border:1px solid var(--border);color:var(--gold2);border-radius:8px;padding:9px 14px;font:500 13px 'Jost',sans-serif;cursor:pointer}.logout:hover{background:rgba(201,168,76,.1)}
+    main{max-width:1200px;margin:0 auto;padding:34px 22px 70px}.intro{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:22px}.eyebrow{color:var(--gold);font-size:11px;text-transform:uppercase;letter-spacing:.22em}.intro h1{font:500 38px 'Cormorant Garamond',serif;color:#fff;margin:4px 0}.intro p{margin:0;color:var(--muted);font-size:13px}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    select,.refresh{background:var(--navy2);border:1px solid var(--border);color:var(--cream);border-radius:8px;padding:10px 12px;font:13px 'Jost',sans-serif}.refresh{cursor:pointer;color:var(--gold2)}
+    .notice{display:none;padding:12px 15px;border-radius:9px;margin:14px 0;font-size:13px;line-height:1.55}.notice.show{display:block}.notice.error{background:rgba(224,112,112,.1);border:1px solid rgba(224,112,112,.32);color:#f2baba}.notice.info{background:rgba(201,168,76,.09);border:1px solid var(--border);color:var(--gold2)}
+    .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 24px}.metric{padding:15px 17px;background:rgba(19,32,64,.72);border:1px solid var(--border);border-radius:12px}.metric span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.12em}.metric strong{display:block;font-size:26px;font-weight:500;color:var(--gold2);margin-top:3px}
+    .orders{display:grid;gap:15px}.order{background:rgba(19,32,64,.78);border:1px solid var(--border);border-radius:14px;padding:19px 20px;scroll-margin-top:100px}.order.selected{outline:2px solid var(--gold);outline-offset:2px}.order-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;flex-wrap:wrap}.service{font-size:16px;font-weight:600;color:#fff}.meta{font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}.price{font:500 27px 'Cormorant Garamond',serif;color:var(--gold2);white-space:nowrap}.pills{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.pill{font-size:10px;text-transform:uppercase;letter-spacing:.09em;padding:5px 9px;border-radius:30px;border:1px solid var(--border);color:var(--gold2)}.pill.green{border-color:rgba(97,189,138,.35);color:#8bd4aa}.pill.red{border-color:rgba(224,112,112,.35);color:#f0a0a0}
+    .columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}.panel{background:rgba(11,20,38,.45);border:1px solid rgba(201,168,76,.12);border-radius:9px;padding:13px}.panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--gold);margin:0 0 9px}.pairs{display:grid;grid-template-columns:125px 1fr;gap:6px 10px;font-size:12px}.pairs .k{color:var(--muted)}.pairs .v{color:var(--cream);overflow-wrap:anywhere}.details{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.55 ui-monospace,monospace;color:#cbd4e3;margin:0;max-height:220px;overflow:auto}
+    .actions{margin-top:14px;padding-top:14px;border-top:1px solid rgba(201,168,76,.15)}.actions label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.actions textarea{display:block;width:100%;max-width:620px;min-height:54px;background:#0b1426;border:1px solid var(--border);border-radius:7px;color:var(--cream);padding:9px 10px;font:12px 'Jost',sans-serif;resize:vertical}.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.action{border:0;border-radius:7px;padding:10px 14px;font:600 12px 'Jost',sans-serif;cursor:pointer}.action:disabled{opacity:.5;cursor:wait}.action.yes{background:var(--green);color:#0b1426}.action.no{background:var(--red);color:#201010}.action.neutral{background:rgba(201,168,76,.12);border:1px solid var(--border);color:var(--gold2)}
+    .audit{margin-top:13px}.audit summary{color:var(--gold2);font-size:12px;cursor:pointer}.audit-list{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:11px;line-height:1.7}.empty{padding:35px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:12px}.loading{text-align:center;padding:30px;color:var(--muted)}footer{max-width:1200px;margin:auto;padding:0 22px 26px;color:#72809b;font-size:11px}
+    @media(max-width:760px){main{padding:24px 14px 50px}.bar{padding:13px 14px}.intro h1{font-size:32px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}.pairs{grid-template-columns:110px 1fr}.order{padding:15px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">Cr@ckFlow <small>Administrator Console</small></div>
+      <form method="post" action="/auth/logout"><button class="logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow">Private order management</div><h1>Order Dashboard</h1><p>Payment verification, delivery updates and administrator activity history.</p></div>
+      <div class="controls">
+        <select id="stageFilter" aria-label="Filter orders">
+          <option value="all">All orders</option><option value="pending">Pending payment</option><option value="processing">Processing</option><option value="delivered">Delivered</option><option value="failed">Failed</option>
+        </select>
+        <button class="refresh" id="refreshBtn" type="button">Refresh orders</button>
+      </div>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    <section class="summary" aria-label="Order totals">
+      <div class="metric"><span>All loaded</span><strong id="metricAll">—</strong></div>
+      <div class="metric"><span>Pending payment</span><strong id="metricPending">—</strong></div>
+      <div class="metric"><span>Processing</span><strong id="metricProcessing">—</strong></div>
+      <div class="metric"><span>Completed</span><strong id="metricDelivered">—</strong></div>
+    </section>
+    <section id="orders" class="orders" aria-live="polite"><div class="loading">Loading administrator dashboard…</div></section>
+  </main>
+  <footer>Cr@ckFlow administrator area. Keep this account private and sign out when finished.</footer>
+  <script src="public/js/admin.js" defer></script>
+</body>
+</html>

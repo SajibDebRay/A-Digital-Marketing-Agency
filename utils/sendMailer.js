@@ -1,314 +1,211 @@
+// CrackFlow email templates.
+// Administrator email notifications now contain a dashboard link only.
+// No email link or token authorizes a payment or delivery state change.
+
 const nodemailer = require('nodemailer');
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS, // Gmail App Password
+    pass: process.env.EMAIL_PASS,
   },
 });
 
-// Base URL used to build the action-button links inside admin emails.
-// IMPORTANT: set BASE_URL in your .env once this is live (e.g. https://crackflow.up.railway.app).
-// If it's left as localhost, the buttons will only work from the same machine as the server.
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5500';
-
-function actionLink(order, action) {
-  return `${BASE_URL}/orders/action/${order._id}/${order.actionToken}/${action}`;
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
 }
 
-// Shared button styling for the admin action emails
-function actionButton(label, href, color) {
-  return `
-    <a href="${href}" target="_blank" style="display:inline-block; padding:12px 22px; margin:6px 8px 0 0;
-      background:${color}; color:#fff; text-decoration:none; font-weight:700; font-size:14px;
-      border-radius:8px; font-family:Arial,sans-serif;">
-      ${label}
-    </a>`;
+function getBaseUrl() {
+  const production = process.env.NODE_ENV === 'production';
+  const configured = process.env.BASE_URL || (production ? '' : 'http://localhost:5500');
+  if (!configured) throw new Error('BASE_URL must be configured in production for order emails.');
+  const parsed = new URL(configured);
+  if (production && parsed.protocol !== 'https:') throw new Error('BASE_URL must use HTTPS in production.');
+  return parsed.origin;
 }
 
-// ── Verification email (unchanged) ──────────────────────────────────────────
+function orderAmount(order) {
+  if (Number.isSafeInteger(order && order.priceCents)) return (order.priceCents / 100).toFixed(2);
+  const value = Number(order && order.price);
+  return Number.isFinite(value) ? value.toFixed(2) : '0.00';
+}
+
+function dateLabel(value) {
+  const date = value ? new Date(value) : new Date();
+  return Number.isNaN(date.getTime()) ? '—' : escapeHtml(date.toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' }));
+}
+
+function formatDetailValue(value, depth = 0) {
+  if (depth > 4) return escapeHtml('[nested detail omitted]');
+  if (value === null || value === undefined || value === '') return '&mdash;';
+  if (Array.isArray(value)) {
+    if (!value.length) return '&mdash;';
+    return value.map(item => formatDetailValue(item, depth + 1)).join('<br>');
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value);
+    if (!entries.length) return '&mdash;';
+    return entries.map(([key, item]) => `<strong>${escapeHtml(key)}:</strong> ${formatDetailValue(item, depth + 1)}`).join('<br>');
+  }
+  return escapeHtml(value);
+}
+
+function formatDetails(details) {
+  if (!details || typeof details !== 'object' || Array.isArray(details) || !Object.keys(details).length) {
+    return '<tr><td colspan="2" style="padding:6px 0;color:#888;">No additional details provided.</td></tr>';
+  }
+  return Object.entries(details).map(([key, value]) => {
+    const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, letter => letter.toUpperCase());
+    return `<tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#222;overflow-wrap:anywhere;">${formatDetailValue(value)}</td></tr>`;
+  }).join('');
+}
+
+function formatLineItems(order) {
+  const items = order && order.pricing && Array.isArray(order.pricing.lineItems) ? order.pricing.lineItems : [];
+  if (!items.length) return '';
+  const rows = items.map(item => {
+    const quantity = Number(item.quantity) || 0;
+    const unit = Number(item.unitPriceCents) / 100;
+    const total = Number(item.totalCents) / 100;
+    return `<li>${escapeHtml(quantity)} × ${escapeHtml(item.description)} @ $${Number.isFinite(unit) ? unit.toFixed(2) : '0.00'} = $${Number.isFinite(total) ? total.toFixed(2) : '0.00'}</li>`;
+  }).join('');
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid #eee;"><strong style="font-size:13px;color:#0b1426;">Server-calculated breakdown</strong><ul style="padding-left:18px;margin:8px 0 0;color:#555;font-size:13px;line-height:1.7;">${rows}</ul></div>`;
+}
+
+function emailShell(label, content) {
+  return `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:auto;background:#f7f7f7;padding:24px;border-radius:10px;">
+    <div style="background:linear-gradient(135deg,#0b1426,#132040);border-radius:10px;padding:24px 28px;margin-bottom:20px;">
+      <h1 style="margin:0;color:#e8c97a;font-size:22px;">Cr@ckFlow</h1>
+      <p style="margin:6px 0 0;color:#a9b3c9;font-size:13px;">${escapeHtml(label)}</p>
+    </div>${content}
+    <p style="text-align:center;color:#888;font-size:11px;margin-top:20px;">Cr@ckFlow Digital Marketing Agency · crackflw@gmail.com · +880 1753 565232</p>
+  </div>`;
+}
+
 async function sendVerificationEmail(toEmail, code) {
-  const mailOptions = {
+  await transporter.sendMail({
     from: `"Cr@ckFlow" <${process.env.EMAIL_USER}>`,
     to: toEmail,
-    subject: 'Your Verification Code',
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto;">
-        <h2>Email Verification</h2>
-        <p>Use the verification code below:</p>
-        <h1 style="letter-spacing: 4px; color: #2563eb;">${code}</h1>
-        <p>This code will expire in <b>10 minutes</b>.</p>
-        <p>If you didn't request this, please ignore this email.</p>
-      </div>
-    `,
-  };
-
-  await transporter.sendMail(mailOptions);
+    subject: 'Your Cr@ckFlow Verification Code',
+    html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:auto;padding:24px;"><h2>Email Verification</h2><p>Use this verification code to continue:</p><h1 style="letter-spacing:4px;color:#2563eb;">${escapeHtml(code)}</h1><p>This code expires in <strong>10 minutes</strong>.</p><p>If you did not request this, you can ignore this email.</p></div>`,
+  });
 }
 
-// ── Order notification email (sent to you when a new order is placed) ────────
-// Now includes "Received Payment?" Yes/No action buttons.
-// Clicking a button opens a confirmation page first — it does NOT change the
-// order immediately, so an email client's link-preview/scanner can't
-// accidentally confirm or fail a real order just by visiting the link.
 async function sendOrderNotificationEmail(order) {
+  const amount = orderAmount(order);
+  const fullName = `${order.firstName || ''} ${order.lastName || ''}`.trim();
+  const adminEmail = process.env.ADMIN_EMAIL || 'crackflw@gmail.com';
+  const dashboardUrl = `${getBaseUrl()}/admin.html?order=${encodeURIComponent(String(order._id))}`;
+  const content = `
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <h2 style="margin:0 0 16px;font-size:16px;color:#0b1426;">Order Summary</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Order ID</td><td style="padding:6px 0;color:#222;font-family:monospace;">${escapeHtml(order._id)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Service</td><td style="padding:6px 0;color:#222;">${escapeHtml(order.service)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Amount</td><td style="padding:6px 0;color:#c9a84c;font-weight:700;font-size:16px;">$${escapeHtml(amount)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Payment Method</td><td style="padding:6px 0;color:#222;">Skrill</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Status</td><td style="padding:6px 0;color:#856404;font-weight:700;">PENDING PAYMENT</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Placed At</td><td style="padding:6px 0;color:#222;">${dateLabel(order.createdAt)}</td></tr>
+      </table>${formatLineItems(order)}
+    </div>
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <h2 style="margin:0 0 16px;font-size:16px;color:#0b1426;">Customer Details</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Name</td><td style="padding:6px 0;color:#222;">${escapeHtml(fullName)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Email</td><td style="padding:6px 0;"><a href="mailto:${escapeHtml(order.email)}" style="color:#2563eb;">${escapeHtml(order.email)}</a></td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Phone / WhatsApp</td><td style="padding:6px 0;color:#222;">${escapeHtml(order.phone || '—')}</td></tr>
+      </table>
+    </div>
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <h2 style="margin:0 0 16px;font-size:16px;color:#0b1426;">Service Details</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">${formatDetails(order.details)}</table>
+    </div>
+    <div style="background:#0b1426;border-radius:10px;padding:20px 24px;margin-bottom:16px;text-align:center;">
+      <h2 style="margin:0 0 10px;font-size:16px;color:#e8c97a;">Review this order</h2>
+      <p style="margin:0 0 14px;font-size:13px;color:#a9b3c9;">Sign in to the CrackFlow administrator account to verify payment or update delivery status. This email link does not authorize any action.</p>
+      <a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;padding:12px 22px;background:#c9a84c;color:#0b1426;text-decoration:none;font-weight:700;font-size:14px;border-radius:8px;">Open Admin Dashboard</a>
+    </div>`;
 
-  // format details object into readable HTML rows
-  function formatDetails(details) {
-    if (!details || Object.keys(details).length === 0) return '<tr><td colspan="2" style="padding:6px 0; color:#888;">No extra details provided.</td></tr>';
-    return Object.entries(details).map(([key, value]) => {
-      const label = key
-        .replace(/([A-Z])/g, ' $1')
-        .replace(/^./, s => s.toUpperCase());
-      const val = Array.isArray(value) ? value.join(', ') : value;
-      return `
-        <tr>
-          <td style="padding:6px 12px 6px 0; color:#555; font-weight:600; white-space:nowrap; vertical-align:top;">${label}</td>
-          <td style="padding:6px 0; color:#222;">${val || '—'}</td>
-        </tr>`;
-    }).join('');
-  }
-
-  const mailOptions = {
-    from : `"Cr@ckFlow Orders" <${process.env.EMAIL_USER}>`,
-    to   : process.env.EMAIL_USER, // sends to yourself
-    subject: `🛒 New Order — ${order.service} ($${order.price.toFixed(2)}) from ${order.firstName} ${order.lastName}`,
-    html : `
-      <div style="font-family:'Segoe UI',Arial,sans-serif; max-width:620px; margin:auto; background:#f7f7f7; padding:24px; border-radius:10px;">
-
-        <!-- Header -->
-        <div style="background:linear-gradient(135deg,#0b1426,#132040); border-radius:10px; padding:24px 28px; margin-bottom:20px;">
-          <h1 style="margin:0; color:#e8c97a; font-size:22px; letter-spacing:0.05em;">Cr@ckFlow</h1>
-          <p style="margin:6px 0 0; color:#8a96b0; font-size:13px; letter-spacing:0.05em;">NEW ORDER RECEIVED</p>
-        </div>
-
-        <!-- Order summary -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <h2 style="margin:0 0 16px; font-size:16px; color:#0b1426;">📦 Order Summary</h2>
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600; white-space:nowrap;">Order ID</td>
-              <td style="padding:6px 0; color:#222; font-family:monospace;">${order._id}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Service</td>
-              <td style="padding:6px 0; color:#222;">${order.service}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Amount</td>
-              <td style="padding:6px 0; color:#c9a84c; font-weight:700; font-size:16px;">$${order.price.toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Payment Method</td>
-              <td style="padding:6px 0; color:#222;">Skrill — sajibroyal57@gmail.com</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Status</td>
-              <td style="padding:6px 0;">
-                <span style="background:#fff3cd; color:#856404; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600;">PENDING PAYMENT</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Placed At</td>
-              <td style="padding:6px 0; color:#222;">${new Date(order.createdAt).toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
-            </tr>
-          </table>
-        </div>
-
-        <!-- Customer info -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <h2 style="margin:0 0 16px; font-size:16px; color:#0b1426;">👤 Customer Details</h2>
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600; white-space:nowrap;">Name</td>
-              <td style="padding:6px 0; color:#222;">${order.firstName} ${order.lastName}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Email</td>
-              <td style="padding:6px 0;"><a href="mailto:${order.email}" style="color:#2563eb;">${order.email}</a></td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Phone / WhatsApp</td>
-              <td style="padding:6px 0; color:#222;">${order.phone || '—'}</td>
-            </tr>
-          </table>
-        </div>
-
-        <!-- Service-specific details -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <h2 style="margin:0 0 16px; font-size:16px; color:#0b1426;">📋 Service Details</h2>
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            ${formatDetails(order.details)}
-          </table>
-        </div>
-
-        <!-- Action required -->
-        <div style="background:#0b1426; border-radius:10px; padding:20px 24px; margin-bottom:16px;">
-          <h2 style="margin:0 0 10px; font-size:16px; color:#e8c97a;">⚡ Have you received the payment?</h2>
-          <p style="margin:0 0 4px; font-size:13px; color:#a9b3c9;">
-            Clicking a button opens a confirmation page — nothing changes until you confirm there.
-          </p>
-          ${actionButton('✅ Yes, Payment Received', actionLink(order, 'payment-yes'), '#2e9e5b')}
-          ${actionButton('❌ Not Received', actionLink(order, 'payment-no'), '#c0392b')}
-        </div>
-
-        <!-- Footer -->
-        <p style="text-align:center; color:#aaa; font-size:11px; margin-top:20px;">
-          Cr@ckFlow Digital Marketing Agency · crackflw@gmail.com · +880 1753 565232
-        </p>
-
-      </div>
-    `,
-  };
-
-  await transporter.sendMail(mailOptions);
+  await transporter.sendMail({
+    from: `"Cr@ckFlow Orders" <${process.env.EMAIL_USER}>`,
+    to: adminEmail,
+    subject: `New Order — ${String(order.service || 'Service').slice(0, 80)} ($${amount}) from ${fullName}`,
+    html: emailShell('NEW ORDER RECEIVED', content),
+  });
 }
 
-// ── Delivery action email (sent to you AFTER payment is confirmed) ───────────
-// Contains "Order Delivered?" Yes/No buttons, same confirm-before-mutate pattern.
-async function sendDeliveryActionEmail(order) {
-  const mailOptions = {
-    from : `"Cr@ckFlow Orders" <${process.env.EMAIL_USER}>`,
-    to   : process.env.EMAIL_USER,
-    subject: `📦 Payment Confirmed — mark delivery for Order ${order._id}`,
-    html : `
-      <div style="font-family:'Segoe UI',Arial,sans-serif; max-width:620px; margin:auto; background:#f7f7f7; padding:24px; border-radius:10px;">
-
-        <div style="background:linear-gradient(135deg,#0b1426,#132040); border-radius:10px; padding:24px 28px; margin-bottom:20px;">
-          <h1 style="margin:0; color:#e8c97a; font-size:22px; letter-spacing:0.05em;">Cr@ckFlow</h1>
-          <p style="margin:6px 0 0; color:#8a96b0; font-size:13px; letter-spacing:0.05em;">PAYMENT CONFIRMED — ORDER IN PROGRESS</p>
-        </div>
-
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600; white-space:nowrap;">Order ID</td>
-              <td style="padding:6px 0; color:#222; font-family:monospace;">${order._id}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Service</td>
-              <td style="padding:6px 0; color:#222;">${order.service}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Customer</td>
-              <td style="padding:6px 0; color:#222;">${order.firstName} ${order.lastName} (${order.email})</td>
-            </tr>
-          </table>
-        </div>
-
-        <div style="background:#0b1426; border-radius:10px; padding:20px 24px; margin-bottom:16px;">
-          <h2 style="margin:0 0 10px; font-size:16px; color:#e8c97a;">📬 Has this order been delivered?</h2>
-          <p style="margin:0 0 4px; font-size:13px; color:#a9b3c9;">
-            Clicking a button opens a confirmation page — nothing changes until you confirm there.
-          </p>
-          ${actionButton('✅ Yes, Delivered', actionLink(order, 'delivered-yes'), '#2e9e5b')}
-          ${actionButton('❌ No, Failed', actionLink(order, 'delivered-no'), '#c0392b')}
-        </div>
-
-        <p style="text-align:center; color:#aaa; font-size:11px; margin-top:20px;">
-          Cr@ckFlow Digital Marketing Agency · crackflw@gmail.com · +880 1753 565232
-        </p>
-
-      </div>
-    `,
-  };
-
-  await transporter.sendMail(mailOptions);
-}
-
-// ── Order confirmation email (sent to customer) ───────────────────────────────
 async function sendOrderConfirmationEmail(order) {
-  const mailOptions = {
-    from   : `"Cr@ckFlow" <${process.env.EMAIL_USER}>`,
-    to     : order.email,
-    subject: `✅ Order Confirmed — ${order.service} | Cr@ckFlow`,
-    html   : `
-      <div style="font-family:'Segoe UI',Arial,sans-serif; max-width:620px; margin:auto; background:#f7f7f7; padding:24px; border-radius:10px;">
+  const amount = orderAmount(order);
+  const content = `
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <p style="margin:0 0 10px;font-size:15px;color:#222;">Hi <strong>${escapeHtml(order.firstName)}</strong>,</p>
+      <p style="margin:0;font-size:14px;color:#555;line-height:1.7;">Thank you for placing an order with Cr@ckFlow. Your order has been saved and is currently <strong>pending payment verification</strong>. Please send the exact confirmed amount through Skrill and share your payment screenshot with us on WhatsApp.</p>
+    </div>
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <h2 style="margin:0 0 16px;font-size:16px;color:#0b1426;">Your Order Details</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Order ID</td><td style="padding:6px 0;color:#222;font-family:monospace;">${escapeHtml(order._id)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Service</td><td style="padding:6px 0;color:#222;">${escapeHtml(order.service)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Amount to Pay</td><td style="padding:6px 0;color:#c9a84c;font-weight:700;font-size:16px;">$${escapeHtml(amount)}</td></tr>
+        <tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Status</td><td style="padding:6px 0;color:#856404;font-weight:700;">PENDING PAYMENT</td></tr>
+      </table>${formatLineItems(order)}
+    </div>
+    <div style="background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;border:1px solid #e5e5e5;">
+      <h2 style="margin:0 0 16px;font-size:16px;color:#0b1426;">How to Complete Payment</h2>
+      <ol style="margin:0;padding-left:1.2rem;font-size:14px;color:#555;line-height:2;">
+        <li>Open your Skrill account.</li>
+        <li>Send exactly <strong style="color:#c9a84c;">$${escapeHtml(amount)}</strong> to <strong>sajibroyal57@gmail.com</strong>.</li>
+        <li>Send your payment screenshot to WhatsApp: <a href="https://wa.me/8801753565232" style="color:#25D366;font-weight:600;">+880 1753 565232</a>.</li>
+        <li>We will review and verify your payment before starting work.</li>
+      </ol>
+    </div>
+    <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:10px;padding:16px 20px;font-size:13px;color:#795548;line-height:1.7;"><strong>Need help?</strong><br><a href="mailto:crackflw@gmail.com" style="color:#795548;">crackflw@gmail.com</a> · <a href="https://wa.me/8801753565232" style="color:#25D366;">WhatsApp</a></div>`;
 
-        <!-- Header -->
-        <div style="background:linear-gradient(135deg,#0b1426,#132040); border-radius:10px; padding:24px 28px; margin-bottom:20px;">
-          <h1 style="margin:0; color:#e8c97a; font-size:22px; letter-spacing:0.05em;">Cr@ckFlow</h1>
-          <p style="margin:6px 0 0; color:#8a96b0; font-size:13px; letter-spacing:0.05em;">ORDER CONFIRMATION</p>
-        </div>
+  await transporter.sendMail({
+    from: `"Cr@ckFlow" <${process.env.EMAIL_USER}>`,
+    to: order.email,
+    subject: `Order Received — ${String(order.service || 'Service').slice(0, 80)} | Cr@ckFlow`,
+    html: emailShell('ORDER RECEIVED', content),
+  });
+}
 
-        <!-- Greeting -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <p style="margin:0 0 10px; font-size:15px; color:#222;">Hi <strong>${order.firstName}</strong>,</p>
-          <p style="margin:0; font-size:14px; color:#555; line-height:1.7;">
-            Thank you for placing an order with <strong>Cr@ckFlow</strong>! Your order has been received and is currently <strong>pending payment confirmation</strong>. Please send your Skrill payment and notify us on WhatsApp with your payment screenshot. You can track your order's live status any time on the <strong>Your Orders</strong> page.
-          </p>
-        </div>
-
-        <!-- Order summary -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <h2 style="margin:0 0 16px; font-size:16px; color:#0b1426;">📦 Your Order Details</h2>
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600; white-space:nowrap;">Order ID</td>
-              <td style="padding:6px 0; color:#222; font-family:monospace;">${order._id}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Service</td>
-              <td style="padding:6px 0; color:#222;">${order.service}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Amount to Pay</td>
-              <td style="padding:6px 0; color:#c9a84c; font-weight:700; font-size:16px;">$${order.price.toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Status</td>
-              <td style="padding:6px 0;">
-                <span style="background:#fff3cd; color:#856404; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600;">PENDING PAYMENT</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:6px 12px 6px 0; color:#555; font-weight:600;">Placed At</td>
-              <td style="padding:6px 0; color:#222;">${new Date(order.createdAt).toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
-            </tr>
-          </table>
-        </div>
-
-        <!-- Payment instructions -->
-        <div style="background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:16px; border:1px solid #e5e5e5;">
-          <h2 style="margin:0 0 16px; font-size:16px; color:#0b1426;">💳 How to Complete Payment</h2>
-          <ol style="margin:0; padding-left:1.2rem; font-size:14px; color:#555; line-height:2;">
-            <li>Open your <strong>Skrill</strong> account</li>
-            <li>Send exactly <strong style="color:#c9a84c;">$${order.price.toFixed(2)}</strong> to:</li>
-          </ol>
-          <div style="background:#f0f4ff; border:1px solid #c7d7ff; border-radius:8px; padding:12px 16px; text-align:center; margin:12px 0;">
-            <span style="font-size:16px; font-weight:700; color:#1a1a2e; letter-spacing:0.03em;">sajibroyal57@gmail.com</span>
-          </div>
-          <ol start="3" style="margin:0; padding-left:1.2rem; font-size:14px; color:#555; line-height:2;">
-            <li>Take a screenshot of the payment</li>
-            <li>Send it to us on WhatsApp: <a href="https://wa.me/8801753565232" style="color:#25D366; font-weight:600;">+880 1753 565232</a></li>
-            <li>We will confirm your order within <strong>24 hours</strong> ✅</li>
-          </ol>
-        </div>
-
-        <!-- Contact -->
-        <div style="background:#fff8e1; border:1px solid #ffe082; border-radius:10px; padding:16px 20px; font-size:13px; color:#795548; line-height:1.7;">
-          <strong>Need help?</strong> Reply to this email or contact us:<br>
-          📧 <a href="mailto:crackflw@gmail.com" style="color:#795548;">crackflw@gmail.com</a> &nbsp;|&nbsp;
-          💬 <a href="https://wa.me/8801753565232" style="color:#25D366;">WhatsApp</a>
-        </div>
-
-        <!-- Footer -->
-        <p style="text-align:center; color:#aaa; font-size:11px; margin-top:20px;">
-          Cr@ckFlow Digital Marketing Agency · Sylhet, Bangladesh<br>
-          Please keep this email as your order reference.
-        </p>
-
-      </div>
-    `,
+async function sendOrderUpdateEmail(order, event) {
+  const amount = orderAmount(order);
+  const fullName = `${order.firstName || ''} ${order.lastName || ''}`.trim();
+  const messages = {
+    payment_confirmed: {
+      label: 'PAYMENT CONFIRMED',
+      subject: 'Payment Confirmed — Your Cr@ckFlow Order',
+      message: 'We have verified your Skrill payment. Your order is now in processing.',
+    },
+    delivered: {
+      label: 'ORDER DELIVERED',
+      subject: 'Your Cr@ckFlow Order Has Been Delivered',
+      message: 'Your order has been marked as delivered. Please check your email and the agreed delivery channel for the completed work.',
+    },
+    failed: {
+      label: 'ORDER NEEDS ATTENTION',
+      subject: 'An Update About Your Cr@ckFlow Order',
+      message: 'Your order has been marked as unable to complete. Please contact crackflw@gmail.com or WhatsApp +880 1753 565232 so we can discuss the appropriate resolution.',
+    },
   };
-
-  await transporter.sendMail(mailOptions);
+  const selected = messages[event];
+  if (!selected) return;
+  const content = `<div style="background:#fff;border-radius:10px;padding:22px 24px;border:1px solid #e5e5e5;"><p style="font-size:15px;color:#222;">Hi <strong>${escapeHtml(order.firstName)}</strong>,</p><p style="font-size:14px;color:#555;line-height:1.7;">${escapeHtml(selected.message)}</p><table style="width:100%;border-collapse:collapse;font-size:14px;"><tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Order ID</td><td style="padding:6px 0;color:#222;font-family:monospace;">${escapeHtml(order._id)}</td></tr><tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Service</td><td style="padding:6px 0;color:#222;">${escapeHtml(order.service)}</td></tr><tr><td style="padding:6px 12px 6px 0;color:#555;font-weight:600;">Amount</td><td style="padding:6px 0;color:#c9a84c;font-weight:700;">$${escapeHtml(amount)}</td></tr></table><p style="font-size:13px;color:#777;">Thank you for choosing Cr@ckFlow, ${escapeHtml(fullName)}.</p></div>`;
+  await transporter.sendMail({
+    from: `"Cr@ckFlow Orders" <${process.env.EMAIL_USER}>`,
+    to: order.email,
+    subject: selected.subject,
+    html: emailShell(selected.label, content),
+  });
 }
 
 module.exports = {
   sendVerificationEmail,
   sendOrderNotificationEmail,
-  sendDeliveryActionEmail,
   sendOrderConfirmationEmail,
+  sendOrderUpdateEmail,
 };
