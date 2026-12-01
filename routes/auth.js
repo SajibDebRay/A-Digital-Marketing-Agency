@@ -29,6 +29,23 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// Accepts only a same-origin relative path (e.g. /payment.html?service=SEO%20Services).
+// Rejects absolute URLs, protocol-relative URLs (//evil.com), backslashes,
+// control characters and anything under /auth/ (prevents login loops).
+function safeNextPath(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  if (!v || v.length > 300) return null;
+  if (v[0] !== '/' || v[1] === '/' || v[1] === '\\') return null;
+  if (/[\u0000-\u001f\u007f\\]/.test(v)) return null;
+  let parsed;
+  try { parsed = new URL(v, 'http://crackflow.invalid'); } catch (e) { return null; }
+  if (parsed.origin !== 'http://crackflow.invalid') return null;
+  const lowerPath = parsed.pathname.toLowerCase();
+  if (lowerPath === '/auth' || lowerPath.startsWith('/auth/')) return null;
+  return parsed.pathname + parsed.search;
+}
+
 async function findUserByEmail(email, projection) {
   const normalized = normalizeEmail(email);
   if (!normalized) return null;
@@ -242,7 +259,8 @@ router.post('/login', requireSameOrigin, loginLimiter, async (req, res) => {
     req.session.userId = String(user._id);
     await saveSession(req);
 
-    return res.json({ success: true, message: 'Welcome back!', redirect: '/' });
+        const next = safeNextPath(req.body && req.body.next);
+    return res.json({ success: true, message: 'Welcome back!', redirect: next || '/' });
   } catch (error) {
     console.error('Login error:', error && error.message);
     return res.status(500).json({ success: false, message: 'We could not log you in. Please try again.' });

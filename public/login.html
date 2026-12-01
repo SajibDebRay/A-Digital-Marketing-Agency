@@ -431,7 +431,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.slim.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
+    <script>
     // password show/hide toggle
     document.getElementById('pwToggle').addEventListener('click', function () {
       var input = document.getElementById('password');
@@ -445,29 +445,43 @@
       }
     });
 
+    // Optional return path (e.g. /payment.html?service=SEO%20Services).
+    // The server validates it again; this check only avoids sending obvious junk.
+    function isSafeLocalPath(value) {
+      return typeof value === 'string' &&
+        value.length > 0 && value.length <= 300 &&
+        value.charAt(0) === '/' &&
+        value.charAt(1) !== '/' && value.charAt(1) !== '\\' &&
+        !/[\u0000-\u001f\u007f\\]/.test(value);
+    }
+    var requestedNext = new URLSearchParams(window.location.search).get('next');
+    var nextPath = isSafeLocalPath(requestedNext) ? requestedNext : '';
+
     // submit via fetch so we can actually show a success/error alert
     document.getElementById('loginForm').addEventListener('submit', async function (e) {
       e.preventDefault();
 
       var email = document.getElementById('email').value;
       var password = document.getElementById('password').value;
+      var payload = { email: email, password: password };
+      if (nextPath) payload.next = nextPath;
 
       try {
         const response = await fetch('/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email, password: password })
+          body: JSON.stringify(payload)
         });
         const result = await response.json();
 
         if (result.success) {
-  alert(result.message || 'Welcome back!');
-  window.location.href = result.redirect || '/';
-} else {
-  alert(result.message || 'Invalid credentials.');
-  // unverified account: the server sent a new code, so go to the verification page
-  if (result.redirect) window.location.href = result.redirect;
-}
+          alert(result.message || 'Welcome back!');
+          window.location.href = isSafeLocalPath(result.redirect) ? result.redirect : '/';
+        } else {
+          alert(result.message || 'Invalid credentials.');
+          // unverified account: the server sent a new code, so go to the verification page
+          if (isSafeLocalPath(result.redirect)) window.location.href = result.redirect;
+        }
       } catch (err) {
         console.error(err);
         alert('Network error — please try again.');
