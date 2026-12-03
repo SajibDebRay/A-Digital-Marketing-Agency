@@ -1,0 +1,35 @@
+/* ── SERVICE LANDING PAGE ADDITIONS (service-page.css) ──
+   Shared by every service page (seo-services.html, and later pages).
+   Load AFTER crackflow.css and services.css, which supply the .sv- layout classes.
+   All classes here are prefixed .sp- so nothing leaks into other pages. */
+
+button.sv-btn { border: 0; cursor: pointer; font-family: 'Jost', sans-serif; }
+.sp-order-btn[aria-disabled="true"] { opacity: .65; cursor: progress; pointer-events: none; }
+
+/* Inline order status (loading / login needed / error) */
+.sp-status { max-width: 560px; margin: 1rem auto 0; padding: .8rem 1rem; text-align: left; border: 1px solid rgba(201,168,76,.35); border-radius: 8px; background: rgba(201,168,76,.08); color: var(--gold-light); font: 400 .84rem/1.7 'Jost', sans-serif; }
+.sp-status[hidden] { display: none; }
+.sp-status--error { border-color: rgba(224,112,112,.5); background: rgba(224,112,112,.1); color: #f0b4b4; }
+.sp-status a { margin-left: .7rem; color: var(--gold-light); font-weight: 600; text-decoration: underline; white-space: nowrap; }
+
+/* Scope note */
+.sp-note { max-width: 760px; margin: 1.5rem auto 0; padding: 1rem 1.3rem; border: 1px solid var(--border); border-radius: 10px; background: rgba(201,168,76,.06); font: 300 .85rem/1.75 'Jost', sans-serif; color: var(--muted); }
+.sp-note strong { color: var(--gold-light); font-weight: 500; }
+.sp-note a { color: var(--gold); text-decoration: none; }
+
+/* Pricing panel + fact list */
+.sp-price-panel { height: 100%; padding: 2.2rem 1.8rem; text-align: center; background: rgba(19,32,64,.85); border: 1px solid rgba(201,168,76,.5); border-radius: 18px; }
+.sp-price-panel h3 { font: 500 1.3rem 'Cormorant Garamond', serif; color: var(--white); margin-bottom: .8rem; }
+.sp-amount { font: 500 3.4rem/1 'Cormorant Garamond', serif; color: var(--gold-light); }
+.sp-unit { margin: .6rem 0 1.5rem; font: 400 .8rem/1.6 'Jost', sans-serif; letter-spacing: .08em; color: var(--muted); }
+.sp-facts { list-style: none; margin: 0; padding: 0; }
+.sp-facts li { display: flex; gap: 12px; padding: .95rem 0; border-bottom: 1px solid var(--border-soft); font: 300 .88rem/1.7 'Jost', sans-serif; color: var(--muted); }
+.sp-facts li:last-child { border-bottom: 0; }
+.sp-facts i { margin-top: .4rem; flex-shrink: 0; color: var(--gold); font-size: .8rem; }
+.sp-facts strong { color: var(--cream); font-weight: 500; }
+
+/* Portfolio media with fallback state */
+.sp-work-media { aspect-ratio: 400 / 260; background: rgba(11,20,38,.8); }
+.sp-work-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sp-work-media--fallback { display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; border-bottom: 1px solid var(--border-soft); font: 400 .8rem/1.6 'Jost', sans-serif; letter-spacing: .06em; color: var(--muted); }
+.sp-work-tag { display: inline-block; margin-bottom: .6rem; font: 500 .66rem 'Jost', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }

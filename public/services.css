@@ -1,0 +1,103 @@
+/* ── SERVICES OVERVIEW PAGE (services.html) ──
+   Page-specific styles. Every class is prefixed .sv- so nothing leaks into other pages.
+   Relies on the variables, navbar, footer, .gold-rule and .section-* classes in crackflow.css. */
+
+.sv-crumbs { padding: .9rem 0; background: var(--navy); }
+.sv-crumbs ol { list-style: none; display: flex; gap: .5rem; margin: 0; padding: 0; font: 300 .78rem 'Jost', sans-serif; letter-spacing: .05em; color: var(--muted); }
+.sv-crumbs li + li::before { content: '\203A'; margin-right: .5rem; color: var(--gold); }
+.sv-crumbs a { color: var(--gold); text-decoration: none; }
+
+/* Hero */
+.sv-hero { position: relative; overflow: hidden; padding: 5rem 0 3.5rem; background: var(--navy-mid); text-align: center; }
+.sv-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(to right, transparent, var(--gold), transparent); }
+.sv-hero-glow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; max-width: 100%; height: 300px; border-radius: 50%; background: radial-gradient(ellipse, rgba(201,168,76,.07), transparent 65%); pointer-events: none; }
+.sv-eyebrow { font: 500 .68rem 'Jost', sans-serif; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); margin-bottom: .9rem; }
+.sv-hero h1 { font-family: 'Cormorant Garamond', serif; font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 500; color: var(--white); letter-spacing: .03em; line-height: 1.12; margin-bottom: 1rem; }
+.sv-hero p { max-width: 680px; margin: 0 auto; font-size: .95rem; font-weight: 300; line-height: 1.8; letter-spacing: .03em; color: var(--muted); }
+.sv-hero p strong { color: var(--gold-light); font-weight: 500; }
+.sv-actions { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; margin-top: 1.6rem; }
+.sv-btn { display: inline-block; padding: .7rem 1.7rem; background: linear-gradient(135deg, var(--gold), var(--gold-light)); color: var(--navy) !important; font: 600 .72rem 'Jost', sans-serif; letter-spacing: .14em; text-transform: uppercase; border-radius: 6px; text-decoration: none; transition: opacity .2s, transform .2s; }
+.sv-btn:hover { opacity: .85; transform: translateY(-1px); text-decoration: none; }
+.sv-btn.sv-btn-outline { background: transparent; border: 1px solid var(--border); color: var(--cream) !important; }
+.sv-btn.sv-btn-outline:hover { border-color: var(--gold); color: var(--gold-light) !important; opacity: 1; }
+.sv-btn:focus-visible, .sv-link:focus-visible, .sv-table a:focus-visible, .sv-faq summary:focus-visible, .sv-trust a:focus-visible, .sv-work a:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+
+/* Facts strip */
+.sv-strip { background: rgba(19,32,64,.6); border-bottom: 1px solid var(--border-soft); padding: 1.1rem 0; }
+.sv-strip-inner { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2rem; }
+.sv-strip-item { display: flex; align-items: center; gap: 8px; font: 400 .78rem 'Jost', sans-serif; letter-spacing: .05em; color: var(--muted); }
+.sv-strip-item i { color: var(--gold); }
+
+/* Sections */
+.sv-section { position: relative; padding: 4.5rem 0; background: var(--navy); }
+.sv-section.sv-alt { background: var(--navy-mid); }
+.sv-section .section-subtitle { max-width: 640px; margin-bottom: 2.5rem; }
+.sv-section a.sv-inline, .sv-faq a, .sv-table a { color: var(--gold); text-decoration: none; }
+.sv-section a.sv-inline:hover, .sv-faq a:hover, .sv-table a:hover { color: var(--gold-light); }
+
+/* Service cards */
+.sv-card { display: flex; flex-direction: column; height: 100%; padding: 2rem 1.6rem 1.6rem; background: rgba(19,32,64,.65); border: 1px solid var(--border-soft); border-radius: 16px; transition: border-color .3s, background .3s; }
+.sv-card:hover { border-color: var(--border); background: rgba(19,32,64,.9); }
+.sv-card-icon { width: 44px; height: 44px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(201,168,76,.1); border: 1px solid var(--border); color: var(--gold); }
+.sv-card h3 { font: 500 1.3rem 'Cormorant Garamond', serif; color: var(--white); letter-spacing: .03em; margin-bottom: .5rem; }
+.sv-price { margin-bottom: 1rem; color: var(--gold-light); font: 500 2rem/1 'Cormorant Garamond', serif; }
+.sv-price small { display: block; margin-top: .4rem; font: 400 .72rem/1.5 'Jost', sans-serif; letter-spacing: .06em; color: var(--muted); }
+.sv-card p { font: 300 .85rem/1.75 'Jost', sans-serif; color: var(--muted); margin-bottom: .8rem; }
+.sv-benefit { display: flex; gap: 8px; color: var(--cream) !important; }
+.sv-benefit i { color: var(--gold); font-size: .7rem; margin-top: .5rem; flex-shrink: 0; }
+.sv-link { display: block; margin-top: auto; padding: .75rem 1.2rem; border: 1px solid var(--border); border-radius: 9px; text-align: center; text-decoration: none; font: 500 .72rem 'Jost', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold) !important; transition: background .2s, border-color .2s, color .2s; }
+.sv-link:hover { background: rgba(201,168,76,.1); border-color: var(--gold); color: var(--gold-light) !important; text-decoration: none; }
+
+/* Why / process */
+.sv-why, .sv-step { height: 100%; padding: 1.6rem 1.4rem; background: rgba(19,32,64,.5); border: 1px solid var(--border-soft); border-radius: 14px; }
+.sv-why i { color: var(--gold); font-size: 1.3rem; margin-bottom: .9rem; }
+.sv-why h3, .sv-step h3 { font: 500 1.15rem 'Cormorant Garamond', serif; color: var(--white); margin-bottom: .5rem; }
+.sv-why p, .sv-step p { margin: 0; font: 300 .83rem/1.75 'Jost', sans-serif; color: var(--muted); }
+.sv-step { text-align: center; }
+.sv-step-num { margin-bottom: .6rem; font: 500 1.8rem/1 'Cormorant Garamond', serif; color: var(--gold-light); }
+
+/* Pricing table */
+.sv-table-wrap { max-width: 980px; margin: 0 auto; overflow-x: auto; }
+.sv-table { width: 100%; border-collapse: collapse; font: 300 .85rem/1.6 'Jost', sans-serif; color: var(--muted); }
+.sv-table caption { caption-side: bottom; padding-top: .9rem; font-size: .78rem; color: var(--muted); }
+.sv-table th { padding: .8rem 1rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); font: 500 .72rem 'Jost', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.sv-table td { padding: .85rem 1rem; vertical-align: top; border-bottom: 1px solid var(--border-soft); }
+.sv-table td:first-child { color: var(--cream); font-weight: 500; }
+.sv-table td.sv-amount { color: var(--gold-light); font-weight: 500; white-space: nowrap; }
+
+/* Portfolio preview */
+.sv-work { height: 100%; overflow: hidden; background: rgba(19,32,64,.65); border: 1px solid var(--border-soft); border-radius: 16px; }
+.sv-work img { display: block; width: 100%; height: auto; aspect-ratio: 400 / 260; object-fit: cover; }
+.sv-work-body { padding: 1.3rem 1.4rem 1.5rem; }
+.sv-work h3 { font: 500 1.15rem 'Cormorant Garamond', serif; color: var(--white); margin-bottom: .4rem; }
+.sv-work p { font: 300 .82rem/1.7 'Jost', sans-serif; color: var(--muted); margin-bottom: .8rem; }
+.sv-work a { color: var(--gold); font: 500 .72rem 'Jost', sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
+.sv-work a:hover { color: var(--gold-light); }
+
+/* Trust */
+.sv-trust { display: block; height: 100%; padding: 1.6rem 1.5rem; background: rgba(19,32,64,.5); border: 1px solid var(--border-soft); border-radius: 14px; text-decoration: none; transition: border-color .3s; }
+.sv-trust:hover { border-color: var(--border); text-decoration: none; }
+.sv-trust i { color: var(--gold); font-size: 1.4rem; margin-bottom: .8rem; }
+.sv-trust h3 { font: 500 1.15rem 'Cormorant Garamond', serif; color: var(--white); margin-bottom: .4rem; }
+.sv-trust p { margin: 0; font: 300 .83rem/1.7 'Jost', sans-serif; color: var(--muted); }
+.sv-trust span { display: inline-block; margin-top: .8rem; font: 500 .72rem 'Jost', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+
+/* FAQ */
+.sv-faq { max-width: 760px; margin: 0 auto; }
+.sv-faq details { margin-bottom: .8rem; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(11,20,38,.5); }
+.sv-faq summary { cursor: pointer; padding: 1.05rem 1.3rem; font: 500 .9rem 'Jost', sans-serif; letter-spacing: .03em; color: var(--white); }
+.sv-faq summary:hover { color: var(--gold-light); }
+.sv-faq details p { margin: 0; padding: 0 1.3rem 1.1rem; font: 300 .85rem/1.75 'Jost', sans-serif; color: var(--muted); }
+
+.sv-cta { text-align: center; }
+.sv-cta .section-subtitle { margin-bottom: 1.8rem; }
+
+@media (max-width: 768px) {
+  .sv-hero { padding: 3.5rem 0 2.5rem; }
+  .sv-section { padding: 3.2rem 0; }
+  .sv-strip-inner { gap: .7rem 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-btn, .sv-card, .sv-link, .sv-trust { transition: none; }
+  .sv-btn:hover { transform: none; }
+}
