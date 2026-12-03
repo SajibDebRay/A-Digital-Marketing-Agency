@@ -87,35 +87,135 @@
 
 <!-- NAVBAR -->
 <nav class="navbar navbar-expand-sm navbar-dark mb-0" aria-label="Main navigation">
+
   <a href="/" class="navbar-brand" aria-label="CrackFlow — Home">
     <img src="crackflow-logo.png" alt="CrackFlow digital marketing agency logo" width="64" height="64">
   </a>
-  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+
+  <button
+    class="navbar-toggler"
+    type="button"
+    data-toggle="collapse"
+    data-target="#navbarSupportedContent"
+    aria-controls="navbarSupportedContent"
+    aria-expanded="false"
+    aria-label="Toggle navigation">
     <span class="navbar-toggler-icon"></span>
   </button>
+
   <div class="collapse navbar-collapse" id="navbarSupportedContent">
     <ul class="navbar-nav ml-auto align-items-center">
-      <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-      <li class="nav-item"><a class="nav-link active" href="services.html">Services</a></li>
-      <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
-      <li class="nav-item"><a class="nav-link" href="blog.html">Blog</a></li>
-      <li class="nav-item"><a class="nav-link" href="/Yourorders.html">Your Orders</a></li>
-      <li class="nav-item"><a class="nav-link" href="pricing.html">Pricing</a></li>
-      <li class="nav-item"><a class="nav-link" href="contact.html">Contact</a></li>
-      <li class="nav-item"><a class="nav-link" href="aboutus.html">About</a></li>
-      <li class="nav-item dropdown ml-2">
-        <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="User account menu">
-          <i class="fas fa-user-circle fa-lg" style="color: var(--gold);" aria-hidden="true"></i>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userDropdown" id="user-dropdown-menu"><!-- Injected by auth-check.js --></div>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/">Home</a>
       </li>
+
+      <!-- Services Dropdown -->
+      <li class="nav-item dropdown">
+        <a
+          class="nav-link dropdown-toggle active"
+          href="#"
+          id="servicesDropdown"
+          role="button"
+          data-toggle="dropdown"
+          aria-haspopup="true"
+          aria-expanded="false"
+          aria-current="page">
+          Services
+        </a>
+
+        <div class="dropdown-menu" aria-labelledby="servicesDropdown">
+
+          <a class="dropdown-item font-weight-bold" href="/services.html">
+            All Services
+          </a>
+
+          <div class="dropdown-divider"></div>
+
+          <a class="dropdown-item" href="/seo-services.html">
+            SEO Services
+          </a>
+
+          <a class="dropdown-item" href="/social-media-management.html">
+            Social Media Management &amp; Growth
+          </a>
+
+          <a class="dropdown-item" href="/email-marketing.html">
+            Email Marketing &amp; Template Design
+          </a>
+
+          <a class="dropdown-item" href="/meta-google-ads.html">
+            Meta &amp; Google Ads
+          </a>
+
+          <div class="dropdown-divider"></div>
+
+          <a class="dropdown-item" href="/lead-generation.html">
+            B2B Lead Generation
+          </a>
+
+          <a class="dropdown-item" href="/b2b-database.html">
+            Ready B2B Database
+          </a>
+
+          <a class="dropdown-item" href="/administrative-support.html">
+            Administrative Support / Virtual Assistant
+          </a>
+
+        </div>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/portfolio.html">Portfolio</a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/blog.html">Blog</a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/Yourorders.html">Your Orders</a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/pricing.html">Pricing</a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/contact.html">Contact</a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" href="/aboutus.html">About</a>
+      </li>
+
+      <!-- User Account Dropdown -->
+      <li class="nav-item dropdown ml-2">
+        <a
+          class="nav-link dropdown-toggle d-flex align-items-center"
+          href="#"
+          id="userDropdown"
+          role="button"
+          data-toggle="dropdown"
+          aria-haspopup="true"
+          aria-expanded="false"
+          aria-label="User account menu">
+
+          <i class="fas fa-user-circle fa-lg"
+             style="color: var(--gold);"
+             aria-hidden="true"></i>
+        </a>
+
+        <div
+          class="dropdown-menu dropdown-menu-right"
+          aria-labelledby="userDropdown"
+          id="user-dropdown-menu">
+          <!-- Injected by auth-check.js -->
+        </div>
+      </li>
+
     </ul>
   </div>
-</nav>
-<hr class="gold-rule">
-
-<nav class="sv-crumbs" aria-label="Breadcrumb">
-  <div class="container"><ol><li><a href="/">Home</a></li><li><a href="services.html">Services</a></li><li aria-current="page">B2B Database</li></ol></div>
 </nav>
 
 <!-- 1. HERO -->
