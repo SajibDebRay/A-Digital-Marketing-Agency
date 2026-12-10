@@ -1,14 +1,19 @@
+
 User-agent: *
 Allow: /
 
-# Account-specific / private pages — nothing useful for search here
+# Administrator and private account pages
+Disallow: /admin.html
 Disallow: /accountdetais.html
 Disallow: /refer.html
+Disallow: /Yourorders.html
+Disallow: /payment.html
 
-# Auth flow — login, signup, and verification steps, not content
+# Authentication and verification pages
 Disallow: /auth/
 Disallow: /vcode.html
 Disallow: /enteremail.html
 Disallow: /passwordreset.html
 
+# XML Sitemap
 Sitemap: https://crackflow.up.railway.app/sitemap.xml

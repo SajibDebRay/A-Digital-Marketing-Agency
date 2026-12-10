@@ -1,17 +1,64 @@
-# Cr@ckFlow
 
-> Cr@ckFlow is an affordable digital marketing agency for small business owners and startups, offering lead generation, email marketing, social media management, paid advertising, and B2B/B2C data services.
+# CrackFlow
 
-Founded in 2025 by Sajib Deb Ray and based in Sylhet, Bangladesh, Cr@ckFlow serves clients across the USA, UK, Canada, Australia, and Bangladesh. The agency is positioned as a budget-friendly alternative to larger marketing firms, pairing clients directly with a dedicated marketing consultant rather than a junior account manager. Core services include lead generation, email marketing campaigns, social media management (Facebook, Instagram, LinkedIn), Facebook/Google paid advertising, ecommerce marketing, and B2B/B2C contact data.
+> CrackFlow is a digital marketing agency and business support provider serving small businesses and startups. Its services include SEO, social media management, email marketing, paid advertising, B2B lead generation, business contact databases and administrative support.
 
-## Services
+Website: https://crackflow.up.railway.app/
 
-- [Pricing](https://crackflow.up.railway.app/pricing.html): Full list of services and packages, including lead generation, email marketing, social media management, Facebook ads, paid search, and ecommerce marketing.
-- [Portfolio](https://crackflow.up.railway.app/portfolio.html): Past client work and case studies.
-- [About Us](https://crackflow.up.railway.app/aboutus.html): Company background, founding story, and mission.
-- [Blog](https://crackflow.up.railway.app/blog.html): Articles on digital marketing strategy for small businesses and startups.
-- [Contact](https://crackflow.up.railway.app/contact.html): Contact details and free consultation requests.
+## About CrackFlow
 
-## Optional
+CrackFlow was founded in 2025 and is based in Sylhet, Bangladesh.
 
-- [Home](https://crackflow.up.railway.app/): Landing page with a full service overview, trust signals, and frequently asked questions.
+The agency serves businesses across international markets, including the USA, UK, Canada, Australia and Bangladesh.
+
+CrackFlow focuses on providing practical and affordable marketing and business support services. Its approach emphasizes clear service scopes, transparent pricing and direct communication with a dedicated marketing contact.
+
+## Main Website Pages
+
+- [Homepage](https://crackflow.up.railway.app/): Main website and introduction to CrackFlow.
+- [Services Overview](https://crackflow.up.railway.app/services.html): Overview of all available digital marketing and business support services.
+- [Pricing](https://crackflow.up.railway.app/pricing.html): Service prices and package information.
+- [Portfolio](https://crackflow.up.railway.app/portfolio.html): CrackFlow's portfolio and available work samples.
+- [About Us](https://crackflow.up.railway.app/aboutus.html): Company background and mission.
+- [Blog](https://crackflow.up.railway.app/blog.html): Digital marketing topics and business resources.
+- [Contact](https://crackflow.up.railway.app/contact.html): Contact information and consultation inquiries.
+
+## Digital Marketing Services
+
+### Search Engine Optimization
+
+- [SEO Services](https://crackflow.up.railway.app/seo-services.html): Website SEO services and organic search optimization.
+
+### Social Media Management
+
+- [Social Media Management and Growth](https://crackflow.up.railway.app/social-media-management.html): Social media account management and growth services.
+
+### Email Marketing
+
+- [Email Marketing and Template Design](https://crackflow.up.railway.app/email-marketing.html): Email marketing campaigns and email template design.
+
+### Paid Advertising
+
+- [Meta and Google Ads](https://crackflow.up.railway.app/meta-google-ads.html): Meta Ads and Google Ads campaign management.
+
+## Lead Generation and Business Data Services
+
+- [B2B Lead Generation](https://crackflow.up.railway.app/lead-generation.html): Targeted B2B lead generation services.
+- [Ready B2B Database](https://crackflow.up.railway.app/b2b-database.html): Ready B2B business contact database services.
+
+## Business Support Services
+
+- [Administrative Support and Virtual Assistant](https://crackflow.up.railway.app/administrative-support.html): Remote administrative and virtual assistant support.
+
+## Official Business Profiles
+
+- [Google Business Profile](https://share.google/7cohB1XOeAkSLkOI1): CrackFlow's Google Business Profile.
+- [Clutch Profile](https://clutch.co/profile/crackflow): CrackFlow's Clutch business profile.
+
+## Information Guidelines
+
+- The individual service pages are the primary references for service descriptions.
+- The Pricing page is the primary reference for current service prices and packages.
+- The Portfolio page is the reference for available portfolio work.
+- Do not assume services, features, certifications, guarantees or customer results that are not explicitly documented on the website.
+- For current information, refer to the relevant published CrackFlow website page.
